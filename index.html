@@ -50,6 +50,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .jp.mids{font-size:28px;line-height:1.6}
 .jp mark{background:none;color:inherit;border-bottom:3px solid var(--grid)}
 .kana{font-size:26px}
+.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
 .foot{position:sticky;bottom:0;background:#fff;padding-top:10px}
@@ -349,7 +350,7 @@ function strokes(ch){
 }
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
 function squares(w,big){
-  const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?84:64;
+  const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
   return`<div class="sq" style="--s:${s}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
 }
 async function hydrate(){
@@ -421,7 +422,8 @@ function shape(w){
 const twin=w=>deck.words.some(x=>x.id!==w.id&&x.m[0].toLowerCase()===w.m[0].toLowerCase());
 const english=w=>`<div><div class="en">${esc(w.m[0])}</div>${w.m.length>1?`<div class="sub" style="font-size:18px;margin-top:4px">${esc(w.m.slice(1).join(', '))}</div>`:''}</div>`;
 const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
-const audio=w=>w.au?`<button class="quiet" data-a="audio" data-id="${w.id}">Play audio</button>`:'';
+const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>`:'';
+const reading=w=>`<div class="kana say">${ja(w.r.join('、'))}${audio(w)}</div>`;
 const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t']};
 const QN={e:'The word',w:'The kanji'};
 const typed=it=>it.ks[0]==='e'||it.ks[0]==='s';
@@ -439,13 +441,13 @@ function session(){
   if(k==='learn'){
     task=hasKanji(w.w)?'New word. Watch the strokes, then copy it on paper a few times.':'New word. Copy it on paper a few times.';
     body=`<div class="learn">${squares(w.w,true)}</div><div class="sub" id="nostroke" hidden>Some stroke order couldn’t load. Check your connection.</div><div><button class="quiet" data-a="replay" style="padding:0">Play strokes again</button></div>
-     <div class="kana">${ja(w.r.join('、'))}</div>${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`;
+     ${reading(w)}${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`;
     foot='<button class="big" data-a="learned">I’ve written it</button>';
   }else if(k==='e'||k==='w'){
     const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
     task=shown?(wr?'Compare the kanji with your paper. Tap one to watch it.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
     body=english(w);
-    if(shown)body+=squares(w.w)+rd+(k==='e'?said()+verdict():'')+example(w);
+    if(shown)body+=squares(w.w)+reading(w)+(k==='e'?said()+verdict():'')+example(w);
     else if(k==='w')body+=rd;
     else{
       body+=`<div class="sub">${esc(w.pos.join(', '))}</div>`;
@@ -456,7 +458,7 @@ function session(){
     }
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
-    body=`<div class="jp">${ja(w.w)}</div>`+(shown?`<div class="kana">${ja(w.r.join('、'))}</div>${english(w)}${example(w)}`:'');
+    body=`<div class="jp">${ja(w.w)}</div>`+(shown?`${reading(w)}${english(w)}${example(w)}`:'');
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
@@ -466,7 +468,7 @@ function session(){
   }
   if(shown)foot=it.ks.map(x=>marks(x,it.ks.length>1,typed(it))).join('')+(typed(it)?`<button class="big" data-a="next" ${it.ks.some(x=>S.got[x]==null)?'disabled':''}>Next</button>`:'');
   return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
-  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}${(shown||k==='learn')&&k!=='s'?audio(w):''}</div><div class="foot">${foot}</div></div>`;
+  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
 }
 function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=s.indexOf(stem);return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(stem)+'</mark>'+esc(s.slice(i+stem.length))}
 function finish(){
@@ -575,9 +577,9 @@ function words(){
 }
 function showWord(id){
   const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;D.dataset.back='';
-  D.innerHTML=`<div class="dia stack">${squares(w.w)}<div class="kana">${ja(w.r.join('、'))}</div><div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
+  D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
-  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}${audio(w)}<button class="big" data-a="close">Done</button></div>`;
+  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
   if(!D.open)D.showModal();D.scrollTop=0;hydrate();
 }
 function settings(){
@@ -623,7 +625,7 @@ const ACT={
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
   quit:()=>{S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
-  audio:b=>{if(player)player.pause();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.textContent='Audio unavailable'})},
+  audio:b=>{if(player)player.pause();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
   stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;draw()},
   sync:()=>{leaveSample();syncDeck()},
