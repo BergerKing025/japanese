@@ -17,28 +17,37 @@ function index(txt){
 }
 const CLASS={'動詞':'v','形容詞':'a','副詞':'d','名詞':'n','連体詞':'o','接続詞':'o','感動詞':'o','接頭詞':'n'};
 /* everyday words whose spelling in kana fits several dictionary entries */
-const PLAIN={'いる':'to be, to exist (people and animals)','ある':'to be, to exist, to have (things)','する':'to do','なる':'to become','くる':'to come','いく':'to go','できる':'can do, to be able to; to be finished or made','やる':'to do (casual)','いう':'to say','こと':'thing, matter; turns a verb into a noun','もの':'thing, object','ところ':'place; point in time','とき':'when, time','ほう':'side, direction; the one being compared','もう':'already; with a negative: no longer','まだ':'still; with a negative: not yet','そう':'so, that way','どう':'how, what about','なに':'what','なん':'what','だれ':'who','どこ':'where','いつ':'when','よく':'often; well','すぐ':'right away','ちょっと':'a little; hold on','とても':'very','みんな':'everyone','うち':'home, my place; inside','まま':'as it is, without changing','わけ':'reason, meaning','はず':'should be, expected to be','つもり':'intention, plan','さん':'Mr., Ms.: polite ending on a name','ちゃん':'affectionate ending on a name','くん':'ending on a boy’s or junior’s name','たち':'makes a group: “and the others”','いい':'good, fine','ない':'there isn’t, not have','また':'again; also','でも':'but','だから':'so, that’s why','そして':'and then','それで':'and so, because of that','じゃあ':'well then','ねえ':'hey','うん':'yeah','はい':'yes','いいえ':'no','あまり':'with a negative: not very','あんまり':'with a negative: not very','たぶん':'probably','やっぱり':'after all, as expected','ちゃんと':'properly','さわる':'to touch','あげる':'to give; to raise','くれる':'to give (to me)','もらう':'to receive, to get','みる':'to look, to see, to watch','とる':'to take','わかる':'to understand','おく':'to put, to place','つく':'to arrive; to stick, to be attached; to turn on','つける':'to attach; to turn on; to put on','かける':'to hang; to pour; to make (a call); to spend (time, money)','かかる':'to take (time, money); to hang','つかう':'to use','つくる':'to make','しまう':'to put away; to finish','もつ':'to hold, to have','たつ':'to stand','きる':'to cut; to wear','あう':'to meet; to fit','きく':'to hear, to listen; to ask','はく':'to wear (shoes, trousers)','なくなる':'to disappear, to run out','おいしい':'delicious, tasty','すごい':'amazing, terrific','ひどい':'terrible, cruel'};
-const FIX={'一人':['ひとり','one person; alone, by oneself'],'二人':['ふたり','two people'],'何':['なに','what'],'今日':['きょう','today'],'明日':['あした','tomorrow'],'方':['ほう','side, way; the one being compared. Read かた: polite “person”'],'私':['わたし','I, me'],'家':['いえ','house, home. Often read うち']};
+const PLAIN={'いる':'to be, to exist (people and animals). Also 要る: to need','ある':'to be, to exist, to have (things)','する':'to do','できる':'can do, to be able to; to be finished or made','やる':'to do (casual). To people, animals or plants: to give','いう':'to say; to be called','こと':'thing, matter; turns a verb into a noun','もの':'thing, object; person (者)','ところ':'place; point in time','とき':'when, time','ほう':'side, direction; the one being compared','もう':'already; soon; with a negative: no longer; with a number: another','まだ':'still; with a negative: not yet','そう':'so, that way','どう':'how, what about','だれ':'who','どこ':'where','よく':'often; well','すぐ':'right away; right nearby','ちょっと':'a little; hold on','とても':'very; with a negative: not possibly','みんな':'everyone, everything','まま':'as it is, without changing','はず':'should be, expected to be','つもり':'intention, plan','さん':'Mr., Ms.: polite ending on a name','ちゃん':'affectionate ending on a name','くん':'ending on a boy’s or junior’s name','たち':'makes a group: “and the others”','いい':'good, fine','ない':'there isn’t, not have; not','また':'again; also','だから':'so, that’s why','そして':'and then, and','それで':'and so, because of that; and then?','じゃあ':'well then','うん':'yeah','はい':'yes; here you are','いいえ':'no','あまり':'with a negative: not very; otherwise: too much, the rest','あんまり':'with a negative: not very; otherwise: too much','たぶん':'probably','やっぱり':'after all, as expected','ちゃんと':'properly','おいしい':'delicious, tasty','すごい':'amazing, terrific; terrible (extreme)','ひどい':'terrible, cruel','これ':'this','それ':'that','あれ':'that (over there); huh?','この':'this','その':'that','あの':'that (over there); um','ここ':'here','そこ':'there','あそこ':'over there','なぜ':'why','どうして':'why; how','とか':'and so on'};
+const FIX={'一人':['ひとり','one person; alone, by oneself'],'二人':['ふたり','two people'],'何':['なに','what'],'今日':['きょう','today'],'明日':['あした','tomorrow'],'私':['わたし','I, me']};
+const brief=e=>{const q=e.l.split('\t');return{k:e.k.split(',')[0],r:e.r.split(',')[0],m:q[3].split(' | ').slice(0,2).join('; ')}};
+/* one entry: {w,r,m}. several that fit: {many}. too many to be useful, or none: null */
 function look(dict,form,read,pos,joined){
-  if(PLAIN[form])return{w:form,r:'',m:[PLAIN[form]]};
+  if(PLAIN[form]&&!joined)return pos==='連体詞'&&form==='ある'?{w:form,r:'',m:['a certain, some']}:{w:form,r:'',m:[PLAIN[form]]};
   if(FIX[form])return{w:form,r:FIX[form][0],m:[FIX[form][1]]};
-  const L=dict.get(form)||dict.get(hira(form));if(!L)return null;
-  const c=CLASS[pos],kana=!HAN.test(form),r=hira(read);let best=null,top=-99;
-  for(const e of L){
+  const kana=!HAN.test(form);
+  if(kana&&form.length<2)return null;
+  let L=dict.get(form);const turned=!L;if(!L)L=dict.get(hira(form));if(!L)return null;
+  const c=CLASS[pos],r=hira(read);
+  const fit=L.filter(e=>!c||e.f.includes(c)||e.f.includes('e')||c==='n'&&/[od]/.test(e.f)||c==='d'&&/[ne]/.test(e.f)||c==='o'&&/[dn]/.test(e.f));
+  if(!fit.length)return joined?null:null;
+  const score=e=>{
     let s=0;const R=e.r.split(',').map(hira);
-    if(c)s+=e.f.includes(c)?6:e.f.includes('e')&&form.length>2?3:0;
+    if(c&&e.f.includes(c))s+=6;
     if(e.f.includes('C'))s+=3;
     if(kana)s+=!e.k?3:e.f.includes('U')?3:0;
     else{if(e.k.split(',')[0]===form)s+=1;if(r){let n=0;for(const x of R){let i=0;while(i<x.length&&i<r.length&&x[i]===r[i])i++;n=Math.max(n,i/Math.max(1,Math.min(x.length,r.length)))}s+=n*(joined?1:5)}}
     if(R[0]===hira(form))s+=3;
-    if(s>top){top=s;best=e}
-  }
+    return s;
+  };
+  const S=fit.map(e=>[score(e),e]).sort((a,b)=>b[0]-a[0]),best=S[0][1];
+  /* rivals: anything as ordinary as the best match */
+  const com=best.f.includes('C'),riv=S.map(x=>x[1]).filter(e=>e===best||(e.f.includes('C')||!com||kana&&!best.f.includes('U'))&&(!c||!best.f.includes(c)||e.f.includes(c)));
+  const uniq=[];for(const e of riv){const b=brief(e);if(!uniq.some(x=>x.k===b.k&&x.r===b.r&&x.m===b.m))uniq.push(b)}
+  if(uniq.length>1)return uniq.length>6?null:{many:uniq};
   const p=best.l.split('\t');
-  let rd=p[1].split(',');if(r)rd.sort((a,b)=>(hira(b)===r||r.startsWith(hira(b).slice(0,-1)))-(hira(a)===r||r.startsWith(hira(a).slice(0,-1))));
+  let rd=p[1].split(',');if(r&&!joined)rd.sort((a,b)=>(hira(b)===r||r.startsWith(hira(b).slice(0,-1)))-(hira(a)===r||r.startsWith(hira(a).slice(0,-1))));
   if(form.startsWith('日本'))rd=p[1].split(',');
-  /* some verbs are written the same but read two ways, such as 開く: あく or ひらく */
-  const alt=c==='v'&&!kana&&!joined?L.filter(e=>e!==best&&e.f.includes('v')&&e.f.includes('C')&&e.r.split(',')[0]!==rd[0]).slice(0,1).map(e=>{const q=e.l.split('\t');return[q[1].split(',')[0],q[3].split(' | ')[0]]})[0]:0;
-  return{w:form,r:rd[0]===form?'':rd[0],m:p[3].split(' | '),...(alt?{alt}:{})};
+  return{k:best.k,rr:best.r,w:turned?rd[0]:form,r:rd[0]===form||turned?'':rd[0],m:p[3].split(' | ')};
 }
 
 /* ---- grammar ---- */
@@ -85,10 +94,10 @@ const PHRASE=[
  [/^(かな|かなあ|かなぁ)/,'I wonder'],[/^(よね)/,'right? Checks something you believe the listener agrees with'],
 ];
 const PARTICLE={
- 'は':'marks the topic: “as for …”. Said as わ','が':'marks the subject, often new or stressed information. Between sentences: but','を':'marks the thing the verb acts on. Said as お',
- 'に':'to, at, in or on: marks a destination, a point in time, where something exists, or who receives it','で':'at, in, by or with: marks where an action happens, or the means used','へ':'toward, to. Said as え',
- 'と':'and, with; also marks what is said or thought. After a verb: if, whenever','も':'also, too; or “even” for emphasis','の':'links two nouns: “of” or possession. After a verb: turns it into a noun',
- 'から':'from; after a full statement: because','まで':'until, as far as','より':'than','や':'and, among other things (a partial list)','か':'makes a question; between nouns: or',
+ 'は':'marks the topic: “as for …”. Said as わ','が':'marks the subject, or what is liked, wanted, understood or possible. After a full statement: but','を':'marks the thing the verb acts on, or the place moved through or left. Said as お',
+ 'に':'to, at, in or on: marks a destination, a point in time, where something exists, or who receives it. With a passive verb: by. After some words: makes them describe the verb, like “-ly”','で':'at, in, by, with or because of: marks where an action happens, the means, or the cause','へ':'toward, to. Said as え',
+ 'と':'and, with; or marks what is said, thought or called. After a verb: if, whenever','も':'also, too; or “even”. After a question word with a negative: nobody, nothing','の':'links two nouns: “of” or possession. After a verb: turns it into a noun',
+ 'から':'from; after a full statement: because','まで':'until, as far as','より':'than','や':'and, among other things (a partial list)','か':'makes a question; between nouns: or; after a question word: some-, as in “someone”',
  'ね':'right? Seeks agreement or softens','よ':'adds emphasis: “I’m telling you”','な':'after a な-adjective, joins it to the noun it describes. At the end of a sentence: casual emphasis, or “don’t” after a dictionary-form verb','なあ':'expresses feeling or longing','ぞ':'strong, rough emphasis','ぜ':'casual, rough emphasis','わ':'soft emphasis at the end of a sentence','さ':'casual filler or emphasis',
  'だけ':'only, just','しか':'nothing but, only. Always used with a negative','など':'and so on, such as','なんて':'things like, or surprise and dismissal: “of all things”','くらい':'about, approximately; to the extent that','ぐらい':'about, approximately; to the extent that','ほど':'to the extent that; with a negative: not as … as','こそ':'stresses the word before it: “this is the very one”','さえ':'even','とか':'things like, for example (casual list)',
  'けど':'but, although','けれど':'but, although','けれども':'but, although','し':'and what’s more: lists reasons or facts','ので':'because, so','のに':'even though','って':'casual quote or topic marker','ば':'if','て':'joins actions: “and then”, or leads into the next word','ても':'even if','たり':'doing things like …, among other things','ながら':'while doing','ん':'short for の; adds explanation','かい':'casual question','っけ':'trying to remember: “was it …?”','ずつ':'each, at a time','ばかり':'only, nothing but','のみ':'only (formal)','つつ':'while, although (formal)',
@@ -166,7 +175,20 @@ function explain(tokens,dict){
     const COUNT={'まい':'flat, thin things','枚':'flat, thin things','本':'long, thin things','ほん':'long, thin things','匹':'small animals','ひき':'small animals','頭':'large animals','冊':'books','台':'machines and vehicles','個':'small things','こ':'small things','杯':'cups and bowls','はい':'cups and bowls','人':'people','回':'times (how often)','階':'floors','歳':'years of age','才':'years of age','円':'yen','時':'o’clock','分':'minutes','着':'clothes','軒':'houses and shops','足':'pairs of shoes'};
   const FORM={'命令ｉ':'command form: “do it!”','命令ｅ':'command form: “do it!”','命令ｒｏ':'command form: “do it!”','命令ｙｏ':'command form: “do it!”','仮定形':'“if” form'};
 
-  for(let i=0;i<N;){
+  /* set phrases from the dictionary that run across particles, such as 気に入る */
+  const idiom=[];
+  for(let i=0;i<N;i++){
+    if(!/^(名詞|動詞|形容詞|副詞|連体詞|接頭詞)$/.test(T[i].p))continue;
+    for(let k=Math.min(7,N-i);k>1;k--){
+      const mid=T.slice(i,i+k),L=mid[k-1];
+      if(mid.some(x=>x.p==='記号'||x.p==='助動詞')||!mid.some(x=>x.p==='助詞')||L.p==='助詞'&&!/^(も|に|と)$/.test(L.s))continue;
+      const f=mid.slice(0,-1).map(x=>x.s).join('')+(L.p==='動詞'||L.p==='形容詞'?L.b:L.s);
+      if(!HAN.test(f)&&f.length<5)continue;
+      const c=dict.get(f);if(!c||c.length!==1)continue;
+      const b=brief(c[0]);idiom.push({a:i,z:i+k,w:f,m:b.m});i+=k-1;break;
+    }
+  }
+    for(let i=0;i<N;){
     const t=T[i];
     if(t.p==='記号'||/^[\s\p{P}\p{S}]+$/u.test(t.s)){out.push({s:t.s});i++;continue}
     /* a set phrase, unless it is really the end of a verb */
@@ -199,13 +221,13 @@ function explain(tokens,dict){
     for(let k=Math.min(5,N-i);k>1&&!e;k--){
       const L=T[i+k-1],mid=T.slice(i,i+k);
       if(L.p==='動詞'&&L.d==='接尾')continue;
-      if(mid.some((x,q)=>q&&q<k-1&&x.p==='助詞'&&/^[をがにはで]$/.test(x.s))&&!/^(気|目|手|口|耳|腹|仕方|しかた|しょう|しよう|役|身|間|なん)$/.test(t.s))continue;
+      if(mid.some((x,q)=>q&&q<k-1&&x.p==='助詞'&&/^[をがにはで]$/.test(x.s))&&true)continue;
       if(/^(そう|まま|さん|ちゃん|くん|様|たち)$/.test(L.s)||t.d==='数'&&COUNT[L.s]&&t.s+L.s!=='一人'&&t.s+L.s!=='二人'&&!HAN.test(L.s))continue;
       if(mid.some(x=>x.p==='記号')||L.p==='助動詞'||L.p==='助詞'&&!/^[にとも]$/.test(L.s))continue;
       const head=mid.slice(0,-1).map(x=>x.s).join(''),form=head+(L.p==='動詞'||L.p==='形容詞'?L.b:L.s),sur=head+L.s;
       if(!HAN.test(form)&&form.length<4)continue;
       const c=dict.get(form);if(!c)continue;
-      if(mid.some((x,q)=>q<k-1&&x.p==='助詞')&&!c.some(x=>/C|e/.test(x.f)))continue;
+      if(mid.some((x,q)=>q<k-1&&x.p==='助詞'))continue;
       if(L.p==='助詞'&&!c.some(x=>x.f.includes('C')&&/d|o/.test(x.f)))continue;
       e=look(dict,form,mid.map(x=>x.reading||'').join(''),L.p==='動詞'?'動詞':L.p==='形容詞'?'形容詞':'',true);n=k;
     }
@@ -221,9 +243,15 @@ function explain(tokens,dict){
     }
     const s=T.slice(i,j).map(x=>x.s).join('');
     if(!e&&!g.length&&t.d==='数')out.push({s,g:[[s,'number']]});
-    else if(!e&&t.d==='固有名詞')out.push({s,g:[[s,'a name']]});
-    else out.push({s,...(e?{e}:{}),...(g.length?{g}:{})});
+    else if(!e&&t.d==='固有名詞')out.push({s,g:[[s,'probably a name']]});
+    else out.push({s,...(e?e.many?e:{e}:{}),...(g.length?{g}:{})});
     i=j;
+  }
+  let n=0;
+  for(const o of out){
+    let z=n,l=0;while(z<N&&l<o.s.length)l+=T[z++].s.length;
+    const d=idiom.find(d=>n<d.z&&z>d.a);if(d&&!(n<=d.a&&z>=d.z&&o.e&&o.e.w===d.w))o.d=[d.w,d.m];
+    n=z;
   }
   return out;
 }

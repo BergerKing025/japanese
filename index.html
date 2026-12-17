@@ -394,9 +394,9 @@ async function syncDeck(){
 /* ---------- GitHub backup ---------- */
 let ghState='';
 const ghReady=()=>/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)&&cfg.gh&&cfg.path;
-async function gh(method,body){
-  const u='https://api.github.com/repos/'+cfg.repo+'/contents/'+cfg.path.split('/').map(encodeURIComponent).join('/');
-  return fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+cfg.gh,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+async function gh(method,body,path=cfg.path,raw){
+  const u='https://api.github.com/repos/'+cfg.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/');
+  return fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+cfg.gh,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'},body:body&&JSON.stringify(body)});
 }
 async function backup(){
   if(sample||!ghReady())return;
@@ -479,7 +479,35 @@ async function play(root){
 
 /* ---------- sentence help ----------
    lex/ holds the word splitter, dictionary and grammar notes. Results are kept, so each sentence is worked out once */
-const LEXV='lex1:',lexed=new Map();let lexW=null,lexN=0;const lexQ=new Map();
+let notes={};
+/* notes checked sentence by sentence live in the private repo and replace the automatic ones */
+const NOTES='embers-notes.json',LIST='embers-sentences.json';
+function useNotes(o){
+  const out={};if(!o||typeof o.notes!=='object'||!o.notes)return false;
+  for(const t in o.notes){const a=o.notes[t];if(Array.isArray(a)&&a.every(p=>p&&typeof p.s==='string')&&a.map(p=>p.s).join('')===t)out[t]=a}
+  notes=out;for(const t in out)lexed.delete(t);
+  tip(null);document.querySelectorAll('.js').forEach(e=>{if(out[e.dataset.t])delete e.dataset.on});helpSentences();
+  return true;
+}
+async function pullNotes(){
+  if(sample||!ghReady())return;
+  try{const r=await gh('GET',null,NOTES,true);if(r.ok){const o=await r.json();if(useNotes(o))await put('notes',o)}}catch(e){}
+}
+let sendState='';
+async function sendSentences(){
+  if(!ghReady()||!deck||sample){sendState='Connect WaniKani and the GitHub backup first.';return draw()}
+  sendState='Saving…';draw();
+  try{
+    const list=[...deck.words].sort((a,b)=>a.b-b.b).flatMap(w=>w.ss.map(s=>[w.id,w.w,s[0],s[1]]));
+    const old=await gh('GET',null,LIST),sha=old.status===200?(await old.json()).sha:undefined;
+    const bytes=new TextEncoder().encode(JSON.stringify({app:'embers',v:1,sentences:list}));let b='';for(const x of bytes)b+=String.fromCharCode(x);
+    const w=await gh('PUT',{message:'Sentences to check',content:btoa(b),sha},LIST);
+    if(!w.ok)throw Error('GitHub returned an error ('+w.status+').');
+    sendState=list.length+' sentences saved to '+cfg.repo+'.';
+  }catch(e){sendState='Not saved: '+(e instanceof TypeError?'no connection.':e.message)}
+  draw();
+}
+const LEXV='lex2:',lexed=new Map();let lexW=null,lexN=0;const lexQ=new Map();
 function lexAsk(t){
   if(!lexW){
     lexW=new Worker('lex/worker.js');
@@ -489,6 +517,7 @@ function lexAsk(t){
   return new Promise(ok=>{lexQ.set(++lexN,ok);lexW.postMessage({id:lexN,s:t})});
 }
 async function lexOf(t){
+  if(notes[t]){const a=notes[t];a.checked=true;lexed.set(t,a);return a}
   if(lexed.has(t))return lexed.get(t);
   let a=await get(LEXV+t).catch(()=>null);
   if(!a){a=await lexAsk(t);if(a)put(LEXV+t,a).catch(()=>{})}
@@ -499,7 +528,7 @@ function stemAt(t,w){const st=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')|
 function parts(t,w,a){
   const m=w?stemAt(t,w):null;let at=0;
   return a.map((p,i)=>{const b=at;at+=p.s.length;const hit=m&&b<m[1]&&at>m[0];
-    return p.e||p.g?`<span class="tk${hit?' tgt':''}" data-i="${i}" tabindex="0">${esc(p.s)}</span>`:esc(p.s)}).join('');
+    return p.e||p.g||p.many||p.d?`<span class="tk${hit?' tgt':''}" data-i="${i}" tabindex="0">${esc(p.s)}</span>`:esc(p.s)}).join('');
 }
 /* a sentence: plain at first, then with each part ready to point at */
 const jaSent=(t,w='')=>{const a=lexed.get(t);return`<span class="js" lang="ja" data-t="${esc(t)}" data-w="${esc(w)}" ${a?'data-on="1"':''}>${a?parts(t,w,a):w?hl(t,w):esc(t)}</span>`};
@@ -517,7 +546,9 @@ function tip(el){
   const a=lexed.get(el.closest('.js').dataset.t),p=a&&a[el.dataset.i];if(!p)return;
   el.classList.add('on');
   T.innerHTML=(p.e?`<div><div class="w">${ja(p.e.w)}${p.e.r?ja(p.e.r):''}</div>${p.e.m.map(x=>`<p>${esc(x)}</p>`).join('')}${p.e.alt?`<p class="also">Can also be read ${ja(p.e.alt[0])}: ${esc(p.e.alt[1])}</p>`:''}</div>`:'')
-    +(p.g?`<div class="gr">${p.g.map(([x,y])=>`<b lang="ja">${esc(x)}</b><span>${esc(y)}</span>`).join('')}</div>`:'');
+    +(p.many?`<div><p class="also">Spelled the same, so it’s one of these:</p>${p.many.map(m=>`<p>${m.k?ja(m.k)+' ':''}${ja(m.r)}: ${esc(m.m)}</p>`).join('')}</div>`:'')
+    +(p.d?`<div class="gr one"><b lang="ja">${esc(p.d[0])}</b><span>as a phrase: ${esc(p.d[1])}</span></div>`:'')
+    +(p.g?`<div class="gr">${p.g.map(([x,y])=>`<b lang="ja">${esc(x)}</b><span>${esc(y)}</span>`).join('')}</div>`:'')+(a.checked?'':'<p class="also" style="margin-top:9px">Automatic note, not checked yet</p>');
   T.showPopover();
   const b=[...el.getClientRects()][0]||el.getBoundingClientRect(),w=T.offsetWidth,h=T.offsetHeight;
   T.style.left=Math.max(12,Math.min(innerWidth-w-12,b.left))+'px';
@@ -838,6 +869,9 @@ function settings(){
   <label>GitHub token<small>Fine-grained, for that repo only, with Contents: read and write. It stays on this device.</small><input type="password" autocomplete="off" data-c="gh" value="${esc(cfg.gh)}"></label>
   <label>File name<input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-c="path" value="${esc(cfg.path)}"></label>
   <button class="alt" data-a="backup">Back up now</button>${ghState?`<p class="help" role="status">${esc(ghState)}</p>`:''}
+  <h2>Check the sentence notes</h2>
+  <p class="help">Saves your WaniKani sentences to your private repo, so Claude can check the word and grammar notes one by one. Checked notes then replace the automatic ones.</p>
+  <button class="alt" data-a="send">Save sentences for checking</button>${sendState?`<p class="help" role="status">${esc(sendState)}</p>`:''}
   <h2>Copy of your progress</h2>
   <div class="two"><button class="alt" data-a="export">Export</button><button class="alt" data-a="import">Import</button></div>
   <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. The typeface is Schibsted Grotesk, under the SIL Open Font License. Word definitions in sentences come from <a href="https://www.edrdg.org/" style="color:inherit">JMdict</a>, the property of the Electronic Dictionary Research and Development Group, used under its <a href="https://www.edrdg.org/edrdg/licence.html" style="color:inherit">licence</a>. Sentences are split with kuromoji.js and IPADIC. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
@@ -899,6 +933,7 @@ const ACT={
   stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
   sync:()=>{leaveSample();syncDeck()},
+  send:()=>sendSentences(),
   backup:async()=>{if(!ghReady()){ghState='Fill in the repo and token first.';return draw()}leaveSample();ghState='Backing up…';draw();await backup();draw()},
   export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'embers',v:1,cards:sample?real.cards:cards})],{type:'application/json'}));a.download='embers-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},
   import:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{leaveSample();try{const c=validCards(JSON.parse(await i.files[0].text()).cards);if(!c)throw 0;cards=merge(cards,c);await save();note='Progress imported.'}catch(e){note='That file isn’t an Embers export.'}scrollTo(0,0);draw()};i.click()}
@@ -934,8 +969,9 @@ let pulled=Date.now();
 const tick=()=>{if(!S&&view==='today')draw()};setInterval(tick,6e4);
 (async()=>{
   try{cfg={...DEF,...await get('cfg')};cards=validCards(await get('cards')||{})||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
+  const nt=await get('notes').catch(()=>null);if(nt)useNotes(nt);
   route(true);
-  if(ghReady())await backupAndDraw();
+  if(ghReady()){await backupAndDraw();pullNotes()}
   if(cfg.wk&&deck&&Date.now()-deck.at>864e5&&!S){await syncDeck()}
 })();
 </script>
