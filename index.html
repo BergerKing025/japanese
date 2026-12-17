@@ -327,7 +327,7 @@ const idb=new Promise((ok,no)=>{const r=indexedDB.open('embers',1);r.onupgradene
 const kv=async(mode,f)=>{const db=await idb;return new Promise((ok,no)=>{const tx=db.transaction('kv',mode),q=f(tx.objectStore('kv'));tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(tx.error)})};
 const get=k=>kv('readonly',s=>s.get(k)),put=(k,v)=>kv('readwrite',s=>s.put(v,k));
 
-const DEF={perDay:5,pause:50,sent:3,listen:3,ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
+const DEF={perDay:5,pause:50,sent:3,listen:3,voice:'',ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
 let cfg={...DEF},cards={},deck=null,view='today',S=null,note='',busy='',filter='all',q='',sample=false,real=null,dirty=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -710,6 +710,9 @@ function settings(){
   ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
   <h2>Daily amount</h2>
   ${n('perDay','New words','How many burned words to relearn each day',100)}${n('pause','Pause new words at','No new words on days with this many reviews. Reviews are never held back.',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}${n('listen','Listening','Sentences to hear each day',50)}
+  ${(L=>L.length?`<h2>Sentence voice</h2>
+  <label>Japanese voice<small>These come from this device and browser, best guess first. Each device keeps its own choice.</small><select data-c="voice">${L.map(v=>`<option value="${esc(v.voiceURI)}" ${v===voice()?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+  <button class="alt" data-a="say" data-t="今日は天気がいいので、友達と公園に行きます。">Hear it</button>`:'')('speechSynthesis'in window?voices():[])}
   <h2>Sentence checking</h2>
   <label>Claude API key<small>Lets Claude judge your translations. Without it, only an exact match is marked for you. It stays on this device.</small><input type="password" autocomplete="off" data-c="ak" value="${esc(cfg.ak)}"></label>
   <h2>Backup to GitHub</h2>
@@ -737,7 +740,11 @@ let player=null;
 const hush=()=>{if(player)player.pause();if('speechSynthesis'in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()};
 /* sentences use the device's own Japanese voice */
 const voices=()=>speechSynthesis.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang)).sort((a,b)=>fine(b)-fine(a));
-const fine=v=>/premium|enhanced|natural|siri/i.test(v.name+v.voiceURI)*2+v.localService;
+/* Apple lists robotic novelty voices under every language, so those go last */
+const fine=v=>{const n=v.name+' '+v.voiceURI;
+  return/eloquence|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i.test(n)?0:/natural|premium|siri/i.test(n)?5:/enhanced/i.test(n)?4:/google/i.test(n)?3:/compact/i.test(n)?1:2};
+const voice=()=>{const L=voices();return L.find(v=>v.voiceURI===cfg.voice)||L[0]};
+if('speechSynthesis'in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',()=>{if(!S&&view==='settings'&&document.activeElement===document.body)draw()});
 if('speechSynthesis'in window)speechSynthesis.getVoices();
 function hear(rate){const it=S.q[S.pos];speak(word(it.id).ss[it.ix][0],null,rate)}
 /* a browser may refuse sound that no tap asked for, and the speaker button still works then */
@@ -747,7 +754,7 @@ function autoplay(){
   if(matchMedia('(pointer:fine)').matches)focusAns();
 }
 function speak(t,b,rate=.9){
-  hush();const u=new SpeechSynthesisUtterance(t),v=voices()[0];
+  hush();const u=new SpeechSynthesisUtterance(t),v=voice();
   u.lang='ja-JP';u.rate=rate;if(v)u.voice=v;
   const fail=()=>{if(!b){const x=$('#novoice');if(x)x.hidden=false;return}if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> No Japanese voice on this device</span>'};
   if(!v&&speechSynthesis.getVoices().length)return fail();
@@ -786,7 +793,7 @@ document.addEventListener('change',e=>{
   const k=e.target.dataset.c;if(!k)return;let v=e.target.value.trim();
   if(typeof DEF[k]==='number'){v=Math.round(+v);if(!Number.isFinite(v)||e.target.value==='')v=DEF[k];v=Math.max(0,Math.min(+e.target.max,v));e.target.value=v}
   if(k==='repo')e.target.value=v=v.replace(/^https?:\/\/github\.com\//,'').replace(/(\.git)?\/*$/,'');
-  cfg[k]=v;put('cfg',cfg).catch(()=>{saveErr=true;draw()});
+  cfg[k]=v;if(k==='voice')hush();put('cfg',cfg).catch(()=>{saveErr=true;draw()});
 });
 document.addEventListener('keydown',e=>{
   if(!S||S.done||$('#dlg').open||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229||e.target.closest('button'))return;
