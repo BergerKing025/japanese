@@ -334,6 +334,27 @@ function judgeWord(ans,w,words,hinted){
   return{g:0,msg:'Not this word.'};
 }
 const sameSentence=(a,b)=>norm(a)===norm(b);
+/* romaji typed into a Japanese box turns into hiragana as you go.
+   The end is left alone while it could still become something else: n (な or ん), k (か), kk (っか) */
+const PRE=new Set(Object.keys(ROMA).flatMap(k=>[...Array(k.length).keys()].map(i=>k.slice(0,i))).filter(Boolean));
+function liveKana(t,end){
+  t=t.replace(/[a-z'\-.,]+(?=[^a-z'\-.,])/gi,x=>liveKana(x,true));
+  const m=/[a-z'\-.,]+$/i.exec(t);if(!m)return t;
+  let run=m[0].toLowerCase(),keep='';
+  if(!end){
+    for(let n=Math.min(3,run.length);n>0;n--){const p=run.slice(-n);if(PRE.has(p)||p==='n'){keep=p;break}}
+    const b=run.length-keep.length-1;
+    if(keep&&b>=0&&run[b]===keep[0]&&/[bcdfghjkmprstwyz]/.test(keep[0]))keep=run[b]+keep;
+  }
+  const head=run.slice(0,run.length-keep.length);
+  const out=kana(head).replace(/\./g,'。').replace(/,/g,'、').replace(/'/g,'');
+  return t.slice(0,m.index)+out+keep;
+}
+function romaji(el,end){
+  const c=el.selectionStart,before=el.value.slice(0,c),after=el.value.slice(c),now=liveKana(before,end);
+  if(now===before)return;
+  el.value=now+after;el.setSelectionRange(now.length,now.length);
+}
 /*END-CORE*/
 
 /* ---------- storage ---------- */
@@ -717,7 +738,7 @@ function session(){
       if(S.hint)body+=rd;
       else if(twin(w))body+=`<div class="jp" aria-label="Shape of the word">${ja(shape(w))}</div><div class="sub">Another of your words means this too, so here’s its shape.</div>`;
       if(!S.hint)body+=`<div><button class="quiet" data-a="hint" style="padding:0">Show the reading</button></div>`;
-      body+=warn+`<input class="ans" id="ans" lang="ja" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Your answer" placeholder="Japanese or romaji" value="${esc(S.ans)}">`;
+      body+=warn+`<input class="ans" id="ans" lang="ja" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Your answer" placeholder="Type in romaji or Japanese" value="${esc(S.ans)}">`;
     }
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
@@ -731,7 +752,7 @@ function session(){
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
-    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${jaSent(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
+    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${jaSent(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" placeholder="Type in romaji or Japanese" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
      +(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
     if(shown&&S.got.s<2)body+=chips(TAGS,'What went wrong?');
   }
@@ -783,6 +804,7 @@ function commit(){
 }
 function check(){
   const it=S.q[S.pos],w=word(it.id);S.warn='';
+  const box=$('#ans');if(box&&box.lang==='ja'){box.setSelectionRange(box.value.length,box.value.length);romaji(box,true);S.ans=box.value}
   if(!S.ans.trim()){S.warn='Type an answer first, or tap “I don’t know”.';draw();return focusAns()}
   if(it.ks[0]==='e'){
     const j=judgeWord(S.ans,w,deck.words,S.hint);
@@ -956,7 +978,7 @@ $('#dlg').addEventListener('close',()=>{
   anim++;$('#dlg').dataset.word='';hush();
   if(/[?&]w=/.test(location.hash)){if(history.state&&history.state.word)history.back();else visit(here(),true)}
 });
-document.addEventListener('input',e=>{if(e.target.id==='ans'&&S){S.ans=e.target.value;keep()}if(e.target.id==='wordfind'){q=e.target.value;visit(here(),true);$('#wl').innerHTML=wordRows()}});
+document.addEventListener('input',e=>{if(e.target.id==='ans'&&S){if(e.target.lang==='ja'&&!e.isComposing)romaji(e.target);S.ans=e.target.value;keep()}if(e.target.id==='wordfind'){q=e.target.value;visit(here(),true);$('#wl').innerHTML=wordRows()}});
 document.addEventListener('change',e=>{
   const k=e.target.dataset.c;if(!k)return;let v=e.target.value.trim();
   if(typeof DEF[k]==='number'){v=Math.round(+v);if(!Number.isFinite(v)||e.target.value==='')v=DEF[k];v=Math.max(0,Math.min(+e.target.max,v));e.target.value=v}
