@@ -3,33 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src https://*.wanikani.com; connect-src https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; media-src https://*.wanikani.com; connect-src https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f4f7fe">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Embers">
 <title>Embers</title>
 <style>
-:root{--ink:#17231e;--soft:#5b6b63;--grid:#a3c7b2;--line:#dfe9e3;--wash:#f2f7f4;--shu:#cf3d1a;--shu-wash:#fdf1ed;
+:root{--ink:#14235a;--soft:#42558a;--grid:#9db4ec;--line:#cfdbf5;--wash:#dfe8fc;--bg:#f4f7fe;--go:#1c3691;--brick:#2b4bb3;--now:#ff8a1f;--shu:#b34700;--shu-wash:#ffeddd;
   --ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif;color-scheme:light}
+@font-face{font-family:"Schibsted Grotesk";src:url(fonts/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [lang=ja]{font-family:var(--ja)}
 #app{max-width:560px;margin:0 auto;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom))}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;max-width:186px;text-align:center;padding:14px 0;color:var(--soft);font-size:15px}
 nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 0 2px var(--ink)}
-.big{display:block;width:100%;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:15px;font-weight:600;font-size:17px}
+.big{display:block;width:100%;text-align:center;background:var(--go);color:#fff;border-radius:12px;padding:15px;font-weight:600;font-size:17px}
 .big:disabled{background:var(--line);color:var(--soft);cursor:default}
 .alt{display:block;width:100%;text-align:center;border:1px solid var(--grid);border-radius:12px;padding:13px;font-weight:550}
 .alt:disabled{color:var(--soft);border-color:var(--line)}
 .quiet{color:var(--soft);padding:10px 4px;font-size:15px}
 .stack>*+*{margin-top:12px}
-.num{font-size:76px;line-height:1;font-weight:300;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .sub{color:var(--soft)}
 .rows{border-top:1px solid var(--line);margin:28px 0 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -44,7 +44,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .bar button{padding:8px 0}
 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:24px 0}
 .task{font-size:15px;color:var(--soft)}
-.en{font-size:34px;line-height:1.2;font-weight:600;letter-spacing:-.015em;overflow-wrap:anywhere}
+.en{font-size:36px;line-height:1.12;font-weight:750;letter-spacing:-.025em;overflow-wrap:anywhere}
 .en.long{font-size:23px;line-height:1.4;font-weight:500;letter-spacing:0}
 .jp{font-size:44px;line-height:1.3;overflow-wrap:anywhere}
 .jp.mids{font-size:28px;line-height:1.6}
@@ -53,9 +53,9 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
-.foot{position:sticky;bottom:0;background:#fff;padding-top:10px}
+.foot{position:sticky;bottom:0;background:var(--bg);padding-top:10px}
 .marks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.marks button{border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
+.marks button{background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
 .marks.row3 button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px}
 .marks.row3 .m{width:22px;height:22px;margin:0;flex:none}
 .marks button[aria-pressed=true]{border-color:var(--shu);background:var(--shu-wash);box-shadow:inset 0 0 0 1px var(--shu)}
@@ -64,7 +64,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 textarea.ans{width:100%;margin-top:0;border:1px solid var(--grid);border-radius:10px;padding:12px;background:#fff;font:400 20px/1.5 var(--ja);color:inherit;resize:vertical}
 input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 .said{font-size:15px;color:var(--soft)}.said [lang=ja]{font-size:20px;color:var(--ink)}
-.hear{display:flex;align-items:center;gap:14px}.hear [data-a=play1]{width:88px;height:88px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none}.hear [data-a=play1] svg{width:38px;height:38px}.hear .alt{width:auto;padding:12px 18px}
+.hear{display:flex;align-items:center;gap:14px}.hear [data-a=play1]{width:88px;height:88px;border-radius:50%;background:var(--go);color:#fff;display:grid;place-items:center;flex:none}.hear [data-a=play1] svg{width:38px;height:38px}.hear .alt{width:auto;padding:12px 18px}
 .judge{background:var(--wash);border-radius:10px;padding:11px 14px;font-size:15px}.judge p{margin:0}.judge p+p{margin-top:6px}.judge [lang=ja]{font-size:18px}
 .foot .big{margin-top:10px}.foot .quiet{display:block;width:100%;text-align:center}
 .m{color:var(--shu);display:inline-block;vertical-align:middle}
@@ -75,17 +75,17 @@ input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 /* manuscript squares */
 .sq{display:flex;flex-wrap:wrap;gap:6px 0}
 .sq button{width:var(--s);height:var(--s);border:1px solid var(--grid);margin-right:-1px;flex:none;position:relative;
- background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+ background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat #fff}
 .sq svg,.dia .one svg{position:absolute;inset:0;width:100%;height:100%}
 .sq .ph,.dia .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.72);line-height:1}
 svg .s{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 svg .g{opacity:.13}
 svg text{font-size:8.5px;fill:var(--shu);font-family:system-ui,sans-serif;font-weight:600}
-dialog{border:0;padding:0;border-radius:18px;width:min(92vw,420px);max-height:86dvh;color:inherit;box-shadow:0 20px 60px #17231e40}
-dialog::backdrop{background:#17231e66}
+dialog{border:0;padding:0;border-radius:18px;width:min(92vw,420px);max-height:86dvh;color:inherit;box-shadow:0 20px 60px #14235a40}
+dialog::backdrop{background:#14235a66}
 .dia{padding:20px}
 .dia .one{--s:280px;width:280px;height:280px;max-width:100%;margin:0 auto 16px;position:relative;border:1px solid var(--grid);
- background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+ background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat #fff}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hist{display:flex;flex-wrap:wrap;gap:3px}.hist .m{width:20px;height:20px}
 /* forms */
@@ -97,7 +97,56 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 .wl [lang=ja]{font-size:20px}.wl .sub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1;min-width:0}
 .wl .tri{grid-column:2;grid-row:1/3;display:flex;gap:6px}.wl .m,.wl .no{width:20px;height:20px}
 .no{display:inline-block;background:radial-gradient(circle,var(--grid) 2px,transparent 2.5px)}
-@media(min-width:700px){#app{padding-top:48px}.sess{min-height:min(760px,calc(100dvh - 96px))}}
+/* today */
+#today{display:flex;flex-direction:column;gap:22px}
+#today h1{margin:0;font-size:36px;line-height:1.06;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+#today h2{margin:0 0 10px;font-size:18px;font-weight:700}
+.acts{display:grid;gap:8px}
+.act{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 18px;border-radius:14px;background:var(--wash);font-size:14px}
+.act b{font-size:18px;line-height:1.2;font-weight:700}.act span{text-align:right}
+.act:disabled{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--soft);cursor:default}.act:disabled b{font-weight:600}
+.act.go{background:var(--go);color:#fff}.act.go b{font-size:20px}
+.day{display:none}
+.agenda div{display:grid;grid-template-columns:82px minmax(0,1fr) 30px;gap:12px;align-items:center;min-height:38px;border-top:1px solid var(--line);font-size:15px}
+.agenda span{display:flex;flex-wrap:wrap;gap:3px}.agenda i{width:12px;height:12px;border-radius:3px;background:var(--brick)}
+.agenda b,.hb b{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.agenda .n{color:var(--shu);font-weight:700}.agenda .n i{background:var(--now)}.agenda .l i{background:var(--grid)}
+.duo{display:grid;gap:28px}
+.hb{display:grid;grid-template-columns:var(--w,44px) minmax(0,1fr) 44px;gap:12px;align-items:center;font-size:15px;padding:3px 0}
+.hb i{display:block;height:12px;border-radius:3px;background:var(--grid);min-width:0}
+.pair{display:flex;flex-direction:column;gap:18px}.pair>div{display:flex;flex-direction:column;gap:14px;min-width:0}
+.due{font-size:15px;color:var(--shu);font-weight:600}
+.brand{display:none}
+@media(min-width:860px){
+ #app{max-width:1200px;padding:100px 40px 56px}
+ nav{top:0;bottom:auto;border:0;justify-content:flex-start;gap:28px;padding:18px max(40px,calc((100vw - 1120px)/2)) 14px;align-items:center}
+ nav button{flex:none;font-size:16px;padding:10px 0}nav button[aria-current=page]{box-shadow:none;font-weight:750}
+ .brand{display:block;margin-right:auto;font-size:20px;font-weight:800}
+ #today{gap:32px}#today h1{font-size:48px}
+ .acts{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+ .act{flex-direction:column;align-items:flex-start;min-height:108px;padding:18px 20px;font-size:15px}.act span{text-align:left}.act b,.act.go b{font-size:21px}
+ button:not(:disabled).act:hover{box-shadow:inset 0 0 0 2px var(--grid)}
+ .agenda{display:none}
+ .day{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;align-items:end;min-height:112px}
+ .day div{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--soft);font-size:14px}
+ .day b{font-size:16px;color:var(--ink)}
+ .day span{display:flex;flex-direction:column;gap:var(--g);width:100%;max-width:44px}.day i{height:var(--b);border-radius:3px;background:var(--brick)}
+ .day u{text-decoration:none;white-space:nowrap;border-top:2px solid var(--grid);width:100%;text-align:center;padding-top:5px;height:30px;display:flex;justify-content:center}
+ .day .n,.day .n b{color:var(--shu);font-weight:700}.day .n i{background:var(--now)}.day .l i{background:var(--grid)}
+ .duo{grid-template-columns:1fr 1fr;gap:64px}
+ #settings,#hello{max-width:560px;margin:0 auto}
+ .chips button:hover,.alt:not(:disabled):hover,.marks button:hover{border-color:var(--ink)}.wl:hover{background:var(--wash)}
+ #wl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px}#wl>p{grid-column:1/-1}
+ .find{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:center}.find #q{margin:0!important}
+ .sess{max-width:620px;margin:-72px auto 0;min-height:min(800px,calc(100dvh - 84px));padding-bottom:0}
+ .sess.wide{max-width:1040px}
+ .pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;align-items:center}
+ .pair .sq{--s:var(--d)!important}
+ .wide .foot{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;align-items:end}.wide .foot>:only-child{grid-column:1/-1;justify-self:center;width:420px}
+ .wide .foot>.big{grid-column:1/-1;justify-self:center;width:420px;margin-top:4px}.wide .foot>.one{grid-column:1/-1;justify-self:center;width:520px}
+ .task{font-size:17px}.pair .kana{font-size:34px}.eg{font-size:16px}.eg [lang=ja]{font-size:21px}
+ dialog{width:480px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -156,6 +205,16 @@ function plan(words,cards,cfg,day,now=Date.now()){
   const open=rev.length+done<cfg.pause,neu=fresh.slice(0,open?Math.max(0,cfg.perDay-intro):0).map(w=>({id:w.id,ks:['learn']}));
   const next=ahead.length?Math.min(...ahead):0;
   return{q:[...shuffle(rev),...neu],rev:rev.length,neu:neu.length,left:fresh.length,intro,paused:!open&&intro<cfg.perDay&&fresh.length>0,next,pend:ahead.filter(t=>t<=next+HOUR/2).length};
+}
+/* when each started word next comes up, counted once per clock hour; words due already are left out */
+function forecast(words,cards,now){
+  const out=[];
+  for(const w of words){
+    const c=cards[w.id];if(!c||c.n==null)continue;
+    const at=(hasKanji(w.w)?['e','w','j']:['e','j']).map(k=>c[k]?c[k].at:now).filter(t=>t>now);
+    const hr=new Set();for(const t of at){const h=Math.floor(t/HOUR);if(!hr.has(h)){hr.add(h);out.push(t)}}
+  }
+  return out.sort((a,b)=>a-b);
 }
 function planSentences(words,cards,known,n,day,now=Date.now()){
   const K=new Set(known);
@@ -375,7 +434,8 @@ function strokes(ch){
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
 function squares(w,big){
   const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
-  return`<div class="sq" style="--s:${s}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
+  const d=n===1?300:n===2?230:n===3?160:n===4?122:Math.floor(500/n);
+  return`<div class="sq" style="--s:${s}px;--d:${d}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
 }
 async function hydrate(){
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
@@ -411,28 +471,43 @@ async function play(root){
 function draw(){
   const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
   if(S){A.innerHTML=S.done?finish():session();hydrate();return}
-  N.innerHTML=[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
+  N.innerHTML='<span class="brand">Embers</span>'+[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
   const m=(saveErr?'<div class="msg" role="alert">This browser isn’t letting Embers save. Export your progress from Settings before closing.</div>':'')+(note?`<div class="msg" role="status">${esc(note)}</div>`:'')+(busy?`<div class="msg ok" role="status">${esc(busy)}</div>`:'');
   A.innerHTML=m+(view==='today'?today():view==='words'?words():settings());
 }
 function today(){
-  if(!deck||!deck.words.length)return`<div class="stack" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
+  if(!deck||!deck.words.length)return`<div class="stack" id="hello" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
    <p class="sub">Learn the strokes, write each word on paper, then recall it from the English. Connect WaniKani to load your burned vocabulary.</p>
    <button class="big" data-a="go" data-v="settings">Connect WaniKani</button><button class="alt" data-a="sample">Try it with sample words</button></div>`;
-  const p=plan(deck.words,cards,cfg,dayOf()),sn=planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()).length,n=p.q.length,ln=planListening(deck.words,cards,deck.known,cfg.listen,dayOf()).length;
-  const heard=Object.values(cards).some(c=>c.l);
-  const anySeen=Object.values(cards).some(c=>c.e&&c.e.h.length);
+  const now=Date.now(),day=dayOf(),p=plan(deck.words,cards,cfg,day),sn=planSentences(deck.words,cards,deck.known,cfg.sent,day).length,ln=planListening(deck.words,cards,deck.known,cfg.listen,day).length;
+  const heard=Object.values(cards).some(c=>c.l),seen=Object.values(cards).some(c=>c.e&&c.e.h.length);
+  const F=forecast(deck.words,cards,now),later=F.filter(t=>dayOf(t)===day).length,nl=p.neu||Math.min(5,p.left);
+  const head=p.rev?later?`${p.rev} now, ${later} more today`:`${p.rev} ${p.rev===1?'word':'words'} to review`:p.next&&dayOf(p.next)===day?`Next review at ${clock(p.next)}`:p.neu?`${p.neu} ${p.neu===1?'word':'words'} to learn`:p.next?'Done for today':'Nothing to review';
+  const A=[['start',p.rev,`Review ${p.rev} ${p.rev===1?'word':'words'}`,p.next?'Next '+when(p.next):'English to Japanese','Review',p.next?'Next '+when(p.next):'Learn some words first'],
+    [p.neu?'learn':'more',nl,`Learn ${nl} ${p.neu?nl===1?'word':'words':'more'}`,p.paused?'Paused while reviews are high':p.neu?'First review in three hours':'Today’s new words are done','Learn','Every word is started'],
+    ['sentences',sn,`Translate ${sn}`,'English to Japanese','Translate',seen?'Done for today':'Opens after your first review'],
+    ['listen',ln,`Listen to ${ln}`,'Type what you hear','Listen',heard?'Done for today':'Opens once words have had a day off']];
+  const first=A.findIndex(a=>a[1]&&a[0]!=='more');
+  const acts=A.map(([a,n,t,d,t0,d0],i)=>`<button class="act ${i===first?'go':''}" data-a="${a}" ${n?'':'disabled'}><b>${n?t:t0}</b><span>${n?d:d0}</span></button>`).join('');
+  /* desktop: one column per hour for a day. phone: only the hours that hold something */
+  const h0=new Date(now);h0.setMinutes(0,0,0);
+  const hrs=Array.from({length:24},(_,i)=>{const a=h0.getTime()+i*HOUR;return{a,n:F.filter(t=>t>=a&&t<a+HOUR).length,l:dayOf(a)>day}});
+  if(!hrs[0].n)hrs.shift();
+  const hour=a=>new Date(a).toLocaleTimeString([],{hour:'numeric'}),top=Math.max(p.rev,...hrs.map(h=>h.n),1),b=Math.min(10,Math.max(2,Math.floor(150/top)-2));
+  const bricks=n=>'<i></i>'.repeat(n);
+  const chart=F.length||p.rev?`<div><div class="day" role="img" aria-label="Reviews over the next day: ${p.rev} now${hrs.filter(h=>h.n).map(h=>`, ${h.n} at ${hour(h.a)}`).join('')}" style="--b:${b}px;--g:${b>4?3:1}px">
+    <div class="n"><b>${p.rev||''}</b><span>${bricks(p.rev)}</span><u>Now</u></div>${hrs.map((h,i)=>`<div class="${h.l?'l':''}"><b>${h.n||''}</b><span>${bricks(h.n)}</span><u>${h.n||i%3===2&&!(hrs[i-1].n||hrs[i+1]&&hrs[i+1].n)?hour(h.a):''}</u></div>`).join('')}</div>
+   <div class="agenda">${p.rev?`<div class="n">Now<span>${bricks(Math.min(p.rev,60))}</span><b>${p.rev}</b></div>`:''}${hrs.filter(h=>h.n&&!h.l).map(h=>`<div>${hour(h.a)}<span>${bricks(Math.min(h.n,60))}</span><b>${h.n}</b></div>`).join('')}${(n=>n?`<div class="l">Tomorrow<span>${bricks(Math.min(n,60))}</span><b>${n}</b></div>`:'')(F.filter(t=>dayOf(t)===day+1).length)}</div></div>`:'';
+  const wk=Array.from({length:7},(_,i)=>({d:new Date(now+(i+1)*864e5).toLocaleDateString([],{weekday:'short'}),n:F.filter(t=>dayOf(t)===day+i+1).length})),wm=Math.max(1,...wk.map(x=>x.n));
+  const bar=(l,v,t)=>`<div class="hb"><span>${l}</span><i style="width:${v}%"></i><b>${t}</b></div>`;
+  const acc=['e','w','j','s','l'].map(k=>[k,recent(k)]).filter(x=>x[1]!=null);
   return`${sample?'<div class="msg ok">Sample words. Nothing here is saved. <button data-a="unsample" style="text-decoration:underline">Leave sample</button></div>':''}
-  <div class="stack"><div class="num">${n}</div>
-   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} now: ${p.rev} to review, ${p.neu} to learn`:p.next?`Next review ${when(p.next)}: ${p.pend} ${p.pend===1?'word':'words'}`:'Nothing left to review.'}</p>
-   ${n||!p.left?`<button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>`:`<button class="big" data-a="more">Learn ${Math.min(5,p.left)} more</button>`}
-   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first review'}</button>
-   <button class="alt" data-a="listen" ${ln?'':'disabled'}>${ln?`Listen to ${ln} ${ln===1?'sentence':'sentences'}`:heard?'No listening left today':'Listening opens once words have had a day off'}</button></div>
-  <div class="rows">${n&&p.next?`<div class="row"><span>Next review</span><b>${when(p.next)}</b></div>`:''}${p.paused?`<div class="row"><span>New words paused while reviews are high</span></div>`:''}
-   <div class="row"><span>Started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
-   ${['e','w','j',...(heard?['l']:[])].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
+  <div id="today"><h1>${head}</h1>${chart}<div class="acts">${acts}</div>
+  ${F.length?`<div class="duo"><section><h2>Next seven days</h2>${wk.some(x=>x.n)?wk.map(x=>bar(x.d,x.n/wm*100,x.n)).join(''):'<p class="sub" style="margin:0">Everything scheduled so far lands today.</p>'}</section>
+   <section style="--w:150px"><h2>Right answers, last 30 days</h2>${acc.length?acc.map(([k,v])=>bar(SK[k],v,v+'%')).join(''):'<p class="sub" style="margin:0">These fill in after your first review.</p>'}</section></div>`:''}
+  <div class="rows" style="margin:0"><div class="row"><span>Burned words started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
    ${!sample&&!ghReady()?`<button class="row" data-a="go" data-v="settings"><span>Progress is only on this device</span><b>Set up backup</b></button>`:''}
-   ${ghState.startsWith('Not')?`<button class="row" data-a="go" data-v="settings"><span>${esc(ghState)}</span></button>`:''}</div>`;
+   ${ghState.startsWith('Not')?`<button class="row" data-a="go" data-v="settings"><span>${esc(ghState)}</span></button>`:''}</div></div>`;
 }
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 function when(t){
@@ -456,27 +531,28 @@ const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip'
 const QN={e:'The word',w:'The kanji'};
 const typed=it=>'esl'.includes(it.ks[0][0])&&it.ks[0]!=='learn';
 const chips=(L,q)=>`<div class="stack"><div class="sub">${q}</div><div class="chips">${L.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div></div>`;
-const marks=(k,two,sel)=>`<div class="${two?'g2':''}">${two?`<div class="sub">${QN[k]}</div>`:''}<div class="marks ${two?'row3':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" ${sel?`aria-pressed="${S.got[k]===g}"`:''}>${mark(g)}${(two?['Right','Partly','Missed']:LAB[k])[i]}</button>`).join('')}</div></div>`;
+const marks=(k,two,sel)=>`<div class="${two?'g2':'one'}">${two?`<div class="sub">${QN[k]}</div>`:''}<div class="marks ${two?'row3':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" ${sel?`aria-pressed="${S.got[k]===g}"`:''}>${mark(g)}${(two?['Right','Partly','Missed']:LAB[k])[i]}</button>`).join('')}</div></div>`;
 const said=en=>S.ans.trim()?`<div class="said">You typed<br>${en?`<span style="color:var(--ink);font-size:17px">${esc(S.ans.trim())}</span>`:ja(S.ans.trim())}</div>`:'';
 function verdict(){
   const j=S.judge;if(!j)return'';
   return`<div class="judge" role="status"><p>${esc(j.msg)}</p>${j.fix?`<p>${ja(j.fix)}</p>`:''}${j.retry?'<p><button data-a="rejudge" style="text-decoration:underline">Check again</button></p>':''}${j.g!=null?'<p class="sub">Disagree? Tap a different mark.</p>':''}</div>`;
 }
 
+const pair=(a,b)=>`<div class="pair"><div>${a}</div><div>${b}</div></div>`;
 function session(){
   const it=S.q[S.pos],w=word(it.id),k=it.ks[0],shown=S.shown,wr=it.ks.includes('w');
   let task,body,foot=typed(it)?'<button class="big" data-a="check">Check</button><button class="quiet" data-a="giveup">I don’t know</button>':`<button class="big" data-a="show">${wr?'Check my writing':'Show answer'}</button>`;
   const warn=S.warn?`<div class="judge" role="alert">${esc(S.warn)}</div>`:'';
   if(k==='learn'){
     task=hasKanji(w.w)?'New word. Watch the strokes, then copy it on paper a few times.':'New word. Copy it on paper a few times.';
-    body=`<div class="learn">${squares(w.w,true)}</div><div class="sub" id="nostroke" hidden>Some stroke order couldn’t load. Check your connection.</div><div><button class="quiet" data-a="replay" style="padding:0">Play strokes again</button></div>
-     ${reading(w)}${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`;
+    body=pair(`<div class="learn">${squares(w.w,true)}</div><div class="sub" id="nostroke" hidden>Some stroke order couldn’t load. Check your connection.</div><div><button class="quiet" data-a="replay" style="padding:0">Play strokes again</button></div>`,
+     `${reading(w)}${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`);
     foot='<button class="big" data-a="learned">I’ve written it</button>';
   }else if(k==='e'||k==='w'){
     const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
     task=shown?(wr?'Compare the kanji with your paper. Tap one to watch it.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
     body=english(w);
-    if(shown)body+=squares(w.w)+reading(w)+(k==='e'?said()+verdict():'')+example(w);
+    if(shown)body=pair(squares(w.w)+reading(w),english(w)+(k==='e'?said()+verdict():'')+example(w));
     else if(k==='w')body+=rd;
     else{
       body+=`<div class="sub">${esc(w.pos.join(', '))}</div>`;
@@ -487,12 +563,13 @@ function session(){
     }
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
-    body=`<div class="jp">${ja(w.w)}</div>`+(shown?`${reading(w)}${english(w)}${example(w)}`:'');
+    body=`<div class="jp">${ja(w.w)}</div>`+'';
+    if(shown)body=pair(squares(w.w)+reading(w),english(w)+example(w));
   }else if(k==='l'){
     const s=w.ss[it.ix];
     task=shown?'Did you understand it?':'Listen, then type what it means in English';
     body=shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div><div class="en long">${esc(s[1])}</div>${said('en')}${verdict()}<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>${S.got.l<2?chips(LTAGS,'What did you miss?'):''}`
-      :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check that your phone isn’t on silent, then tap the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
+      :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check that your sound is on, then press the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
@@ -501,7 +578,7 @@ function session(){
     if(shown&&S.got.s<2)body+=chips(TAGS,'What went wrong?');
   }
   if(shown)foot=it.ks.map(x=>marks(x,it.ks.length>1,typed(it))).join('')+(typed(it)?`<button class="big" data-a="next" ${it.ks.some(x=>S.got[x]==null)?'disabled':''}>Next</button>`:'');
-  return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
+  return`<div class="sess ${body.startsWith('<div class="pair')?'wide':''}"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
   <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
 }
 function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=s.indexOf(stem);return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(stem)+'</mark>'+esc(s.slice(i+stem.length))}
@@ -599,6 +676,7 @@ function undo(){
   Object.assign(S,{pos:u.pos,got:keep?u.got:{},shown:it.ks[0]!=='learn',hint:false,warn:'',touched:true,ans:u.ans,judge:u.judge,tags:u.tags,tally:u.tally,missed:u.missed,learned:u.learned});draw();
 }
 
+const waits=w=>{const c=cards[w.id];return!!c&&c.n!=null&&(isDue(c.e,Date.now())||hasKanji(w.w)&&isDue(c.w,Date.now()))};
 function wordRows(){
   let L=deck.words;const last=(c,k)=>c&&c[k]&&c[k].h.length?c[k].h.at(-1)[1]:null;
   if(filter==='weak')L=L.filter(w=>['e','w','j'].some(k=>{const g=last(cards[w.id],k);return g!=null&&g<2}));
@@ -606,14 +684,14 @@ function wordRows(){
   const s=q.trim().toLowerCase();
   if(s)L=L.filter(w=>w.w.includes(s)||w.r.some(r=>r.includes(s))||w.m.some(m=>m.toLowerCase().includes(s)));
   if(!L.length)return'<p class="sub">No words match.</p>';
-  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${ja(w.w)}<span class="sub">${esc(w.m[0])}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
+  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
 }
 function words(){
   if(!deck)return'<p class="sub">Your burned words will show here once WaniKani is connected.</p>';
   const sum=k=>{const g={};for(const c of Object.values(cards))if(c[k]&&c[k].k)for(const t in c[k].k)g[t]=(g[t]||0)+c[k].k[t];return Object.entries(g).sort((a,b)=>b[1]-a[1])};
   const T=sum('s'),TL=sum('l');
-  return`<input id="q" type="search" placeholder="Search" aria-label="Search words" value="${esc(q)}" style="margin:0 0 12px">
-  <div class="chips">${[['all','All'],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div>
+  return`<div class="find"><input id="q" type="search" placeholder="Search" aria-label="Search words" value="${esc(q)}" style="margin:0 0 12px">
+  <div class="chips">${[['all','All'],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div></div>
   ${[['Sentence trouble',T],['Listening trouble',TL]].map(([h,L])=>L.length?`<p class="sub">${h}: ${L.map(([t,n])=>esc(t[0].toLowerCase()+t.slice(1))+' '+n).join(', ')}</p>`:'').join('')}
   <p class="sub" style="text-align:right;font-size:13px;margin:12px 0 0">Recall, writing, reading</p><div id="wl">${wordRows()}</div>`;
 }
@@ -626,7 +704,7 @@ function showWord(id){
 }
 function settings(){
   const n=(k,t,h,max)=>`<label>${t}<small>${h}</small><input type="number" inputmode="numeric" min="0" max="${max}" data-c="${k}" value="${cfg[k]}"></label>`;
-  return`<div class="stack"><h2>WaniKani</h2>
+  return`<div class="stack" id="settings"><h2>WaniKani</h2>
   <label>API token<small>Make a read-only one in WaniKani under Settings, API Tokens. It stays on this device.</small><input type="password" autocomplete="off" data-c="wk" value="${esc(cfg.wk)}"></label>
   <button class="alt" data-a="sync" ${busy?'disabled':''}>${deck&&!sample?'Update burned words':'Load burned words'}</button>
   ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
@@ -641,7 +719,7 @@ function settings(){
   <button class="alt" data-a="backup">Back up now</button>${ghState?`<p class="help" role="status">${esc(ghState)}</p>`:''}
   <h2>Copy of your progress</h2>
   <div class="two"><button class="alt" data-a="export">Export</button><button class="alt" data-a="import">Import</button></div>
-  <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
+  <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. The typeface is Schibsted Grotesk, under the SIL Open Font License. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
 }
 
 /* ---------- sample ---------- */
@@ -663,7 +741,11 @@ const fine=v=>/premium|enhanced|natural|siri/i.test(v.name+v.voiceURI)*2+v.local
 if('speechSynthesis'in window)speechSynthesis.getVoices();
 function hear(rate){const it=S.q[S.pos];speak(word(it.id).ss[it.ix][0],null,rate)}
 /* a browser may refuse sound that no tap asked for, and the speaker button still works then */
-function autoplay(){if(S&&!S.done&&S.q[S.pos].ks[0]==='l')hear(1)}
+function autoplay(){
+  if(!S||S.done)return;
+  if(S.q[S.pos].ks[0]==='l')hear(1);
+  if(matchMedia('(pointer:fine)').matches)focusAns();
+}
 function speak(t,b,rate=.9){
   hush();const u=new SpeechSynthesisUtterance(t),v=voices()[0];
   u.lang='ja-JP';u.rate=rate;if(v)u.voice=v;
@@ -676,8 +758,9 @@ const ACT={
   go:b=>{view=b.dataset.v;note='';scrollTo(0,0);draw()},
   sample:()=>{real={deck,cards};deck=SAMPLE;cards={};sample=true;draw()},
   unsample:()=>{leaveSample();draw()},
-  start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q),
-  more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q)},
+  start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]!=='learn')),
+  learn:()=>begin(plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]==='learn')),
+  more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q.filter(x=>x.ks[0]==='learn'))},
   listen:()=>{const v='speechSynthesis'in window&&speechSynthesis.getVoices();
     if(!v||v.length&&!voices().length){note='This device has no Japanese voice, so listening can’t play here.';scrollTo(0,0);return draw()}
     begin(planListening(deck.words,cards,deck.known,cfg.listen,dayOf()))},
@@ -713,7 +796,10 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&S.shown&&typed(it)){e.preventDefault();commit()}
   else if(S.shown&&'123'.includes(e.key))doGrade(3-e.key);
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;tick();
+  /* pick up reviews done on another device */
+  if(!S&&ghReady()&&Date.now()-pulled>6e4){pulled=Date.now();backupAndDraw()}});
+let pulled=Date.now();
 const tick=()=>{if(!S&&view==='today')draw()};setInterval(tick,6e4);
 (async()=>{
   try{cfg={...DEF,...await get('cfg')};cards=validCards(await get('cards')||{})||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
