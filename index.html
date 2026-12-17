@@ -107,7 +107,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
    A track is {i:rung, due:day, t:last change ms, h:[[day,grade],...], k:{tag:count}}
    Grades: 2 = right, 1 = partly, 0 = missed. */
 const LADDER={e:[1,3,7,21,60,150,365],w:[1,3,7,21,60,150,365],j:[7,30,90,180,365],s:[3,10,30,90,180,365]};
-const FIRST={e:[0,1,2],w:[0,1,2],j:[0,0,1],s:[0,0,2]};
+const FIRST={e:[0,0,1],w:[0,0,1],j:[0,0,1],s:[0,0,2]};
 const dayOf=(ms=Date.now())=>Math.floor((ms-new Date(ms).getTimezoneOffset()*6e4)/864e5);
 function grade(k,tr,g,day,now=Date.now(),rnd=Math.random){
   const L=LADDER[k],fresh=!tr||!tr.h.length;
@@ -120,8 +120,12 @@ function grade(k,tr,g,day,now=Date.now(),rnd=Math.random){
 }
 const hasKanji=w=>/[\p{Script=Han}]/u.test(w);
 const dueNow=(tr,day)=>!tr||tr.due<=day;
+/* recall and writing get their first check three hours after the lesson, then go by day */
+const CHECK=3*36e5,waiting=tr=>tr&&!tr.h.length;
+const dueRW=(tr,day,now)=>waiting(tr)?now>=tr.t+CHECK:dueNow(tr,day);
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function plan(words,cards,cfg,day){
+function plan(words,cards,cfg,day,now=Date.now()){
+  let next=0,pend=0;const same=[];
   let rev=[],fresh=[],introToday=0,doneToday=0;
   for(const w of words){
     const c=cards[w.id];
@@ -130,9 +134,11 @@ function plan(words,cards,cfg,day){
     const on=['e','w','j'].some(k=>c[k]&&c[k].h.length&&c[k].h.at(-1)[0]===day);
     if(on&&c.n!==day)doneToday++;
     const ks=[];
-    if(dueNow(c.e,day))ks.push('e');
-    if(hasKanji(w.w)&&dueNow(c.w,day))ks.push('w');
-    if(ks.length)rev.push({id:w.id,ks,late:Math.max(...ks.map(k=>c[k]?day-c[k].due:0))});
+    if(dueRW(c.e,day,now))ks.push('e');
+    if(hasKanji(w.w)&&dueRW(c.w,day,now))ks.push('w');
+    if(waiting(c.e)&&!ks.length){pend++;next=Math.min(next||Infinity,c.e.t+CHECK);continue}
+    if(ks.length&&c.n===day)same.push({id:w.id,ks});
+    else if(ks.length)rev.push({id:w.id,ks,late:Math.max(...ks.map(k=>c[k]?day-c[k].due:0))});
     /* never test reading on a day the answer was already shown */
     else if(!on&&dueNow(c.j,day))rev.push({id:w.id,ks:['j'],late:c.j?day-c.j.due:0});
   }
@@ -143,7 +149,7 @@ function plan(words,cards,cfg,day){
   fresh.sort((a,b)=>a.b-b.b);
   const nNew=Math.max(0,Math.min(cfg.perDay-introToday,room-rev.length));
   const neu=fresh.slice(0,nNew).map(w=>({id:w.id,ks:['learn']}));
-  return{q:[...shuffle(rev),...neu],rev:rev.length,neu:neu.length,left:fresh.length,intro:introToday,held:backlog-rev.length};
+  return{next,pend,q:[...shuffle([...same,...rev]),...neu],rev:rev.length+same.length,neu:neu.length,left:fresh.length,intro:introToday,held:backlog-rev.length};
 }
 function planSentences(words,cards,known,n,day){
   const K=new Set(known);
@@ -349,15 +355,16 @@ function today(){
   const anySeen=Object.values(cards).some(c=>c.e&&c.e.h.length);
   return`${sample?'<div class="msg ok">Sample words. Nothing here is saved. <button data-a="unsample" style="text-decoration:underline">Leave sample</button></div>':''}
   <div class="stack"><div class="num">${n}</div>
-   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} today: ${p.neu} to learn, ${p.rev} to review`:'Done for today.'}</p>
+   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} today: ${p.neu} to learn, ${p.rev} to review`:p.pend?`Next check at ${clock(p.next)}: ${p.pend} ${p.pend===1?'word':'words'}`:'Done for today.'}</p>
    ${n||!p.left||p.held?`<button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>`:`<button class="big" data-a="more">Learn ${Math.min(5,p.left)} more</button>`}
    <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first review'}</button></div>
-  <div class="rows">${p.held?`<div class="row"><span>Held for tomorrow by your daily limit</span><b>${p.held}</b></div>`:''}
+  <div class="rows">${n&&p.pend?`<div class="row"><span>${p.pend} more to check at</span><b>${clock(p.next)}</b></div>`:''}${p.held?`<div class="row"><span>Held for tomorrow by your daily limit</span><b>${p.held}</b></div>`:''}
    <div class="row"><span>Started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
    ${['e','w','j'].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
    ${!sample&&!ghReady()?`<button class="row" data-a="go" data-v="settings"><span>Progress is only on this device</span><b>Set up backup</b></button>`:''}
    ${ghState.startsWith('Not')?`<button class="row" data-a="go" data-v="settings"><span>${esc(ghState)}</span></button>`:''}</div>`;
 }
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 function recent(k){const d=dayOf()-30;let n=0,r=0;for(const c of Object.values(cards))if(c[k])for(const[x,g]of c[k].h)if(x>d){n++;r+=g===2}return n?Math.round(r/n*100):null}
 
 function shape(w){
@@ -409,7 +416,7 @@ function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w
 function finish(){
   const t=S.tally,ks=Object.keys(t);
   return`<div class="sess"><div class="mid"><div class="en">${'Done.'}</div><div>${ks.map(k=>`<div class="row"><span>${SK[k]}</span><span>${[2,1,0].map(g=>`${mark(g).replace('class="m"','class="m" width="18"')} ${t[k][g]}`).join('&ensp; ')}</span></div>`).join('')}</div>
-   ${S.learned.length?`<div><div class="sub">Learned today, first check tomorrow</div><div class="jp mids">${ja(S.learned.map(i=>word(i).w).join('　'))}</div></div>`:''}${S.missed.length?`<div><div class="sub">Back tomorrow</div><div class="jp mids">${ja([...new Set(S.missed)].map(i=>word(i).w).join('　'))}</div></div>`:''}</div>
+   ${S.learned.length?`<div><div class="sub">First check in three hours, from ${clock(cards[S.learned[0]].e.t+CHECK)}</div><div class="jp mids">${ja(S.learned.map(i=>word(i).w).join('　'))}</div></div>`:''}${S.missed.length?`<div><div class="sub">Back tomorrow</div><div class="jp mids">${ja([...new Set(S.missed)].map(i=>word(i).w).join('　'))}</div></div>`:''}</div>
    <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
 }
 function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:false,hint:false,tags:null,undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm()}
@@ -534,8 +541,8 @@ document.addEventListener('keydown',e=>{
   if(e.key===' '&&!S.shown){e.preventDefault();S.q[S.pos].ks[0]==='learn'?learned():ACT.show()}
   else if(S.shown&&!S.tags&&'123'.includes(e.key))doGrade(3-e.key);
 });
-let shownDay=dayOf();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!S&&dayOf()!==shownDay){shownDay=dayOf();draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+const tick=()=>{if(!S&&view==='today')draw()};setInterval(tick,6e4);
 (async()=>{
   try{cfg={...DEF,...await get('cfg')};cards=await get('cards')||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
   draw();
