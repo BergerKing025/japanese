@@ -50,7 +50,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .jp.mids{font-size:28px;line-height:1.6}
 .jp mark{background:none;color:inherit;border-bottom:3px solid var(--grid)}
 .kana{font-size:26px}
-.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd:active{background:var(--wash)}
+.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
 .foot{position:sticky;bottom:0;background:#fff;padding-top:10px}
@@ -421,8 +421,10 @@ function shape(w){
 }
 const twin=w=>deck.words.some(x=>x.id!==w.id&&x.m[0].toLowerCase()===w.m[0].toLowerCase());
 const english=w=>`<div><div class="en">${esc(w.m[0])}</div>${w.m.length>1?`<div class="sub" style="font-size:18px;margin-top:4px">${esc(w.m.slice(1).join(', '))}</div>`:''}</div>`;
-const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
-const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>`:'';
+const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
+const SPK='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>';
+const say=t=>'speechSynthesis'in window?`<button class="snd in" data-a="say" data-t="${esc(t)}" aria-label="Play sentence">${SPK}</button>`:'';
+const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio">${SPK}</button>`:'';
 const reading=w=>`<div class="kana say">${ja(w.r.join('、'))}${audio(w)}</div>`;
 const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t']};
 const QN={e:'The word',w:'The kanji'};
@@ -462,7 +464,7 @@ function session(){
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
-    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
+    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
      +(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
     if(shown&&S.got.s<2)body+=`<div class="stack"><div class="sub">What went wrong?</div><div class="chips">${TAGS.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div></div>`;
   }
@@ -482,6 +484,7 @@ function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:fals
 /* fetch the next few words' strokes ahead of time */
 function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(it.ks[0]!=='s'&&it.ks[0]!=='j')for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
+  hush();
   S.pos++;S.got={};S.shown=S.hint=false;Object.assign(S,BLANK());
   if(S.pos>=S.q.length){S.done=true;backupAndDraw()}else warm();
   scrollTo(0,0);draw();
@@ -579,7 +582,7 @@ function showWord(id){
   const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;D.dataset.back='';
   D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
-  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
+  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
   if(!D.open)D.showModal();D.scrollTop=0;hydrate();
 }
 function settings(){
@@ -614,6 +617,19 @@ function leaveSample(){if(!sample)return;({deck,cards}=real);sample=false;real=n
 
 /* ---------- events ---------- */
 let player=null;
+const hush=()=>{if(player)player.pause();if('speechSynthesis'in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()};
+/* sentences use the device's own Japanese voice */
+const voices=()=>speechSynthesis.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang)).sort((a,b)=>fine(b)-fine(a));
+const fine=v=>/premium|enhanced|natural|siri/i.test(v.name+v.voiceURI)*2+v.localService;
+if('speechSynthesis'in window)speechSynthesis.getVoices();
+function speak(t,b){
+  hush();const u=new SpeechSynthesisUtterance(t),v=voices()[0];
+  u.lang='ja-JP';u.rate=.9;if(v)u.voice=v;
+  const fail=()=>{if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> No Japanese voice on this device</span>'};
+  if(!v&&speechSynthesis.getVoices().length)return fail();
+  u.onerror=e=>{if(!/interrupted|canceled/.test(e.error))fail()};
+  speak.u=u;speechSynthesis.speak(u); // kept so it isn't collected mid-sentence
+}
 const ACT={
   go:b=>{view=b.dataset.v;note='';scrollTo(0,0);draw()},
   sample:()=>{real={deck,cards};deck=SAMPLE;cards={};sample=true;draw()},
@@ -624,8 +640,9 @@ const ACT={
   show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
-  quit:()=>{S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
-  audio:b=>{if(player)player.pause();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
+  quit:()=>{hush();S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
+  say:b=>speak(b.dataset.t,b),
+  audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
   stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;draw()},
   sync:()=>{leaveSample();syncDeck()},
