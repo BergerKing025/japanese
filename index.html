@@ -58,8 +58,13 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .marks button{background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
 .marks.row3 button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px}
 .marks.row3 .m{width:22px;height:22px;margin:0;flex:none}
-.marks button[aria-pressed=true]{border-color:var(--shu);background:var(--shu-wash);box-shadow:inset 0 0 0 1px var(--shu)}
-.g2{margin-top:10px}.g2>.sub{font-size:14px;margin-bottom:4px}
+.g2{margin-top:10px;padding:12px 14px 14px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.g2.need{box-shadow:inset 0 0 0 2px var(--grid)}
+.g2 h3{margin:0;font-size:16px;font-weight:700}.g2 h3 small{display:block;font-size:14px;font-weight:400;color:var(--soft);margin-top:1px}
+.g2 .marks{margin-top:10px}
+.marks button.picked{color:#fff;border-color:transparent}.marks button.picked .m{color:#fff}
+.marks button.picked[data-g="2"]{background:#1d6b45}.marks button.picked[data-g="1"]{background:#a35a00}.marks button.picked[data-g="0"]{background:#b3261e}
+.marks.chose button:not(.picked){opacity:.55}
 .marks button:active{background:var(--shu-wash)}
 textarea.ans{width:100%;margin-top:0;border:1px solid var(--grid);border-radius:10px;padding:12px;background:#fff;font:400 20px/1.5 var(--ja);color:inherit;resize:vertical}
 input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
@@ -676,15 +681,19 @@ const SPK='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fi
 const say=t=>'speechSynthesis'in window?`<button class="snd in" data-a="say" data-t="${esc(t)}" aria-label="Play sentence">${SPK}</button>`:'';
 const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio">${SPK}</button>`:'';
 const reading=w=>`<div class="kana say">${ja(w.r.join('、'))}${audio(w)}</div>`;
-const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t'],l:['Understood','Got the gist','Missed it']};
-const QN={e:'The word',w:'The kanji'};
+const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Wrong'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t'],l:['Understood','Got the gist','Missed it']};
 const typed=it=>'esl'.includes(it.ks[0][0])&&it.ks[0]!=='learn';
 const chips=(L,q)=>`<div class="stack"><div class="sub">${q}</div><div class="chips">${L.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div></div>`;
-const marks=(k,two,sel)=>`<div class="${two?'g2':'one'}">${two?`<div class="sub">${QN[k]}</div>`:''}<div class="marks ${two?'row3':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" ${sel?`aria-pressed="${S.got[k]===g}"`:''}>${mark(g)}${(two?['Right','Partly','Missed']:LAB[k])[i]}</button>`).join('')}</div></div>`;
+const ASK={e:['Did you know the word?','Checked against what you typed. Tap another mark to change it.','Your call. Did you know it?'],w:['Did you write the kanji right?','Compare with your paper, stroke by stroke.']};
+const marks=(k,two,sel)=>{
+  const got=sel?S.got[k]:null,picked=got!=null;
+  const head=two?`<h3 id="ask-${k}">${ASK[k][0]}<small>${k==='e'?(S.judge?ASK.e[1]:ASK.e[2]):ASK[k][1]}</small></h3>`:'';
+  return`<div class="${two?'g2':'one'}${two&&!picked?' need':''}" ${two?`role="group" aria-labelledby="ask-${k}"`:''}>${head}<div class="marks ${two?'row3':''} ${picked?'chose':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" class="${got===g?'picked':''}" ${sel?`aria-pressed="${got===g}"`:''}>${mark(g)}${LAB[k][i]}</button>`).join('')}</div></div>`;
+};
 const said=en=>S.ans.trim()?`<div class="said">You typed<br>${en?`<span style="color:var(--ink);font-size:17px">${esc(S.ans.trim())}</span>`:ja(S.ans.trim())}</div>`:'';
 function verdict(){
   const j=S.judge;if(!j)return'';
-  return`<div class="judge" role="status"><p>${esc(j.msg)}</p>${j.fix?`<p>${ja(j.fix)}</p>`:''}${j.retry?'<p><button data-a="rejudge" style="text-decoration:underline">Check again</button></p>':''}${j.g!=null?'<p class="sub">Disagree? Tap a different mark.</p>':''}</div>`;
+  return`<div class="judge" role="status"><p>${esc(j.msg)}</p>${j.fix?`<p>${ja(j.fix)}</p>`:''}${j.retry?'<p><button data-a="rejudge" style="text-decoration:underline">Check again</button></p>':''}${j.g!=null&&S.q[S.pos].ks[0]!=='e'?'<p class="sub">Disagree? Tap a different mark.</p>':''}</div>`;
 }
 
 const pair=(a,b)=>`<div class="pair"><div>${a}</div><div>${b}</div></div>`;
