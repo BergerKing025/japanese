@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src https://*.wanikani.com; connect-src https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Embers">
+<title>Embers</title>
+<style>
+:root{--ink:#17231e;--soft:#5b6b63;--grid:#a3c7b2;--line:#dfe9e3;--wash:#f2f7f4;--shu:#cf3d1a;--shu-wash:#fdf1ed;
+  --ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[lang=ja]{font-family:var(--ja)}
+#app{max-width:560px;margin:0 auto;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:186px;text-align:center;padding:14px 0;color:var(--soft);font-size:15px}
+nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 0 2px var(--ink)}
+.big{display:block;width:100%;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:15px;font-weight:600;font-size:17px}
+.big:disabled{background:var(--line);color:var(--soft);cursor:default}
+.alt{display:block;width:100%;text-align:center;border:1px solid var(--grid);border-radius:12px;padding:13px;font-weight:550}
+.alt:disabled{color:var(--soft);border-color:var(--line)}
+.quiet{color:var(--soft);padding:10px 4px;font-size:15px}
+.stack>*+*{margin-top:12px}
+.num{font-size:76px;line-height:1;font-weight:300;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.sub{color:var(--soft)}
+.rows{border-top:1px solid var(--line);margin:28px 0 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{font-weight:550;font-variant-numeric:tabular-nums}
+.msg{background:var(--shu-wash);border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:16px}
+.ok{background:var(--wash)}
+/* session */
+.sess{display:flex;flex-direction:column;min-height:calc(100dvh - 40px);padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;gap:14px;font-size:15px;color:var(--soft)}
+.bar i{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--ink)}
+.bar button{padding:8px 0}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:24px 0}
+.task{font-size:15px;color:var(--soft)}
+.en{font-size:34px;line-height:1.2;font-weight:600;letter-spacing:-.015em;overflow-wrap:anywhere}
+.en.long{font-size:23px;line-height:1.4;font-weight:500;letter-spacing:0}
+.jp{font-size:44px;line-height:1.3;overflow-wrap:anywhere}
+.jp.mids{font-size:28px;line-height:1.6}
+.jp mark{background:none;color:inherit;border-bottom:3px solid var(--grid)}
+.kana{font-size:26px}
+.eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
+.eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
+.foot{position:sticky;bottom:0;background:#fff;padding-top:10px}
+.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.marks button{border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
+.marks button:active{background:var(--shu-wash)}
+.m{color:var(--shu);display:inline-block;vertical-align:middle}
+.marks .m{width:34px;height:34px;display:block;margin:0 auto 4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--grid);border-radius:99px;padding:9px 15px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+/* manuscript squares */
+.sq{display:flex;flex-wrap:wrap;gap:6px 0}
+.sq button{width:var(--s);height:var(--s);border:1px solid var(--grid);margin-right:-1px;flex:none;position:relative;
+ background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.sq svg,.dia .one svg{position:absolute;inset:0;width:100%;height:100%}
+.sq .ph,.dia .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.72);line-height:1}
+svg .s{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+svg .g{opacity:.13}
+svg text{font-size:8.5px;fill:var(--shu);font-family:system-ui,sans-serif;font-weight:600}
+dialog{border:0;padding:0;border-radius:18px;width:min(92vw,420px);max-height:86dvh;color:inherit;box-shadow:0 20px 60px #17231e40}
+dialog::backdrop{background:#17231e66}
+.dia{padding:20px}
+.dia .one{--s:280px;width:280px;height:280px;max-width:100%;margin:0 auto 16px;position:relative;border:1px solid var(--grid);
+ background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hist{display:flex;flex-wrap:wrap;gap:3px}.hist .m{width:20px;height:20px}
+/* forms */
+label{display:block;font-size:15px;font-weight:550}
+label small,.help{display:block;font-weight:400;color:var(--soft);font-size:14px}
+input:not([type=file]),select{width:100%;margin-top:6px;border:1px solid var(--grid);border-radius:10px;padding:12px;background:#fff;font-size:16px;font-weight:400}
+h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
+.wl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:11px 0;border-bottom:1px solid var(--line);align-items:center}
+.wl [lang=ja]{font-size:20px}.wl .sub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1;min-width:0}
+.wl .tri{grid-column:2;grid-row:1/3;display:flex;gap:6px}.wl .m,.wl .no{width:20px;height:20px}
+.no{display:inline-block;background:radial-gradient(circle,var(--grid) 2px,transparent 2.5px)}
+@media(min-width:700px){#app{padding-top:48px}.sess{min-height:min(760px,calc(100dvh - 96px))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<script>
+"use strict";
+/* ---------- scheduling ----------
+   Four separate skills per word:
+     e  English -> Japanese recall     w  writing the kanji on paper
+     j  Japanese -> English reading    s  English -> Japanese sentence
+   A track is {i:rung, due:day, t:last change ms, h:[[day,grade],...], k:{tag:count}}
+   Grades: 2 = right, 1 = partly, 0 = missed. */
+const LADDER={e:[1,3,7,21,60,150,365],w:[1,3,7,21,60,150,365],j:[7,30,90,180,365],s:[3,10,30,90,180,365]};
+const FIRST={e:[0,1,3],w:[0,1,3],j:[0,0,1],s:[0,0,2]};
+const dayOf=(ms=Date.now())=>Math.floor((ms-new Date(ms).getTimezoneOffset()*6e4)/864e5);
+function grade(k,tr,g,day,now=Date.now(),rnd=Math.random){
+  const L=LADDER[k],fresh=!tr||!tr.h.length;
+  let i=fresh?FIRST[k][g]:g===2?Math.min(tr.i+1,L.length-1):g===1?tr.i:Math.max(0,tr.i-3);
+  let gap=g===0?1:L[i];
+  if(gap>=7)gap=Math.max(1,Math.round(gap*(.9+rnd()*.2)));
+  const n={i,due:day+gap,t:now,h:[...(tr?tr.h:[]),[day,g]].slice(-20)};
+  if(tr&&tr.k)n.k=tr.k;
+  return n;
+}
+const hasKanji=w=>/[\p{Script=Han}]/u.test(w);
+const dueNow=(tr,day)=>!tr||tr.due<=day;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function plan(words,cards,cfg,day){
+  let rev=[],fresh=[],introToday=0,doneToday=0;
+  for(const w of words){
+    const c=cards[w.id];
+    if(!c||c.n==null){fresh.push(w);continue}
+    if(c.n===day)introToday++;
+    const on=['e','w','j'].some(k=>c[k]&&c[k].h.length&&c[k].h.at(-1)[0]===day);
+    if(on&&c.n!==day)doneToday++;
+    const ks=[];
+    if(dueNow(c.e,day))ks.push('e');
+    if(hasKanji(w.w)&&dueNow(c.w,day))ks.push('w');
+    if(ks.length)rev.push({id:w.id,ks,late:Math.max(...ks.map(k=>c[k]?day-c[k].due:0))});
+    /* never test reading on a day the answer was already shown */
+    else if(!on&&dueNow(c.j,day))rev.push({id:w.id,ks:['j'],late:c.j?day-c.j.due:0});
+  }
+  const backlog=rev.length;
+  rev.sort((a,b)=>b.late-a.late);
+  const room=Math.max(0,cfg.cap-doneToday);
+  rev=rev.slice(0,room);
+  fresh.sort((a,b)=>a.b-b.b);
+  const nNew=Math.max(0,Math.min(cfg.perDay-introToday,room-rev.length));
+  const neu=fresh.slice(0,nNew).map(w=>({id:w.id,ks:hasKanji(w.w)?['e','w']:['e'],neu:true}));
+  return{q:shuffle([...rev,...neu]),rev:rev.length,neu:neu.length,left:fresh.length,held:backlog-rev.length};
+}
+function planSentences(words,cards,known,n,day){
+  const K=new Set(known);
+  let done=0;const due=[],pool=[];
+  for(const w of words){
+    const c=cards[w.id];if(!w.ss.length||!c)continue;
+    if(c.s){if(c.s.h.length&&c.s.h.at(-1)[0]===day)done++;else if(c.s.due<=day)due.push({w,c})}
+    else if(c.e&&c.e.h.length&&c.e.h.at(-1)[1]>0)pool.push({w,c});
+  }
+  const pick=({w,c})=>{
+    const o=w.ss.map((s,ix)=>({id:w.id,ix,hard:[...new Set(s[0])].filter(x=>hasKanji(x)&&!K.has(x)&&!w.w.includes(x)).length,len:s[0].length})).sort((a,b)=>a.hard-b.hard||a.len-b.len);
+    return o[(c.s?c.s.h.length:0)%o.length];
+  };
+  due.sort((a,b)=>a.c.s.due-b.c.s.due);
+  const fresh=pool.map(pick).sort((a,b)=>a.hard-b.hard||a.len-b.len);
+  return[...due.map(pick),...fresh].slice(0,Math.max(0,n-done)).map(x=>({id:x.id,ix:x.ix,ks:['s']}));
+}
+function merge(a,b){
+  const out={...a};
+  for(const id in b){
+    const x=out[id]||{},y=b[id],z={...x};
+    z.n=x.n==null?y.n:y.n==null?x.n:Math.min(x.n,y.n);
+    for(const k of['e','w','j','s'])if(y[k]&&(!x[k]||y[k].t>x[k].t))z[k]=y[k];
+    out[id]=z;
+  }
+  return out;
+}
+function validCards(o){
+  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+  const out={};
+  for(const id in o){
+    if(!/^\d+$/.test(id)||!o[id]||typeof o[id]!=='object')continue;
+    const c={};if(Number.isFinite(o[id].n))c.n=o[id].n;
+    for(const k of['e','w','j','s']){const t=o[id][k];
+      if(t&&[t.i,t.due,t.t].every(Number.isFinite)&&Array.isArray(t.h)&&t.h.every(x=>Array.isArray(x)&&x.every(Number.isFinite))){
+        c[k]={i:Math.max(0,Math.min(LADDER[k].length-1,t.i)),due:t.due,t:t.t,h:t.h};
+        if(t.k&&typeof t.k==='object'){c[k].k={};for(const g of TAGS)if(Number.isFinite(t.k[g]))c[k].k[g]=t.k[g]}
+      }}
+    out[id]=c;
+  }
+  return out;
+}
+const TAGS=['Particles','Verb form','Word order','Vocabulary','Kanji'];
+/*END-CORE*/
+
+/* ---------- storage ---------- */
+const idb=new Promise((ok,no)=>{const r=indexedDB.open('embers',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const kv=async(mode,f)=>{const db=await idb;return new Promise((ok,no)=>{const tx=db.transaction('kv',mode),q=f(tx.objectStore('kv'));tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(tx.error)})};
+const get=k=>kv('readonly',s=>s.get(k)),put=(k,v)=>kv('readwrite',s=>s.put(v,k));
+
+const DEF={perDay:5,cap:30,sent:3,wk:'',repo:'',gh:'',path:'embers-progress.json'};
+let cfg={...DEF},cards={},deck=null,view='today',S=null,note='',busy='',filter='all',q='',sample=false,real=null,dirty=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ja=(t,c='')=>`<span lang="ja" class="${c}">${esc(t)}</span>`;
+const word=id=>deck.words.find(w=>w.id===id);
+const MARK={
+ 2:'<circle cx="12" cy="12" r="8.5"/>',1:'<path d="M12 4 21 20H3Z"/>',0:'<path d="M5 5 19 19M19 5 5 19"/>'};
+const NAME={2:'right',1:'partly',0:'missed'};
+const mark=g=>`<svg class="m" viewBox="0 0 24 24" role="img" aria-label="${NAME[g]}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${MARK[g]}</svg>`;
+const SK={e:'English to Japanese',w:'Writing',j:'Japanese to English',s:'Sentences'};
+let saveErr=false;
+async function save(){if(sample)return;dirty=true;try{await put('cards',cards);await put('dirty',true);saveErr=false}catch(e){saveErr=true}}
+
+/* ---------- WaniKani ---------- */
+async function wk(path){
+  for(let n=0;;n++){
+    const r=await fetch('https://api.wanikani.com/v2/'+path,{headers:{Authorization:'Bearer '+cfg.wk,'Wanikani-Revision':'20170710'}});
+    if(r.status===429&&n<3){const until=+r.headers.get('RateLimit-Reset')*1e3;await new Promise(f=>setTimeout(f,Math.min(6e4,Math.max(2e3,until-Date.now()||2e4))));continue}
+    if(r.status===401)throw Error('WaniKani rejected that token. Check it in Settings.');
+    if(!r.ok)throw Error('WaniKani returned an error ('+r.status+'). Try again in a minute.');
+    return r.json();
+  }
+}
+async function wkAll(path){const out=[];let p=path;while(p){const r=await wk(p);out.push(...r.data);p=r.pages&&r.pages.next_url?r.pages.next_url.split('/v2/')[1]:null}return out}
+async function subjects(ids){const out=[];for(let i=0;i<ids.length;i+=200)out.push(...await wkAll('subjects?ids='+ids.slice(i,i+200).join(',')));return out}
+async function syncDeck(){
+  if(!cfg.wk){view='settings';note='Add your WaniKani token first.';return draw()}
+  busy='Getting your burned words…';draw();
+  try{
+    const max=(await wk('user')).data.subscription.max_level_granted;
+    const as=(await wkAll('assignments?burned=true&subject_types=vocabulary,kana_vocabulary')).filter(a=>a.data.srs_stage===9&&!a.data.hidden);
+    const burned=new Map(as.map(a=>[a.data.subject_id,Date.parse(a.data.burned_at)]));
+    const stale=!deck||Date.now()-(deck.full||0)>30*864e5;
+    const old=new Map(stale?[]:deck.words.map(w=>[w.id,w]));
+    const fetched=(await subjects([...burned.keys()].filter(i=>!old.has(i)))).filter(s=>!s.data.hidden_at).map(s=>{
+      const d=s.data,by=(a,b)=>b.primary-a.primary,au=(d.pronunciation_audios||[]).find(a=>/mpeg|mp3/.test(a.content_type));
+      return{id:s.id,w:d.characters,lv:d.level,
+        m:d.meanings.filter(m=>m.accepted_answer).sort(by).map(m=>m.meaning),
+        r:d.readings?d.readings.filter(r=>r.accepted_answer).sort(by).map(r=>r.reading):[d.characters],
+        pos:d.parts_of_speech||[],ss:(d.context_sentences||[]).map(c=>[c.ja,c.en]),au:au?au.url:''};
+    });
+    for(const w of fetched)old.set(w.id,w);
+    const words=[...old.values()].filter(w=>burned.has(w.id)&&w.lv<=max).map(w=>({...w,b:burned.get(w.id)}));
+    const ka=(await wkAll('assignments?subject_types=kanji&srs_stages=5,6,7,8,9')).map(a=>a.data.subject_id);
+    const kc=stale?{}:{...deck.kc};
+    for(const s of await subjects(ka.filter(i=>!kc[i])))kc[s.id]=s.data.characters;
+    if(S)for(const it of S.q)if(!words.some(w=>w.id===it.id))words.push(word(it.id)); // keep an open session intact
+    deck={words,kc,known:ka.map(i=>kc[i]||'').join(''),at:Date.now(),full:stale?Date.now():deck.full};
+    await put('deck',deck);
+    note=words.length?'':'WaniKani has no burned vocabulary on this account yet.';
+  }catch(e){note=e instanceof TypeError?'Could not reach WaniKani. Check your connection and try again.':e.message}
+  busy='';draw();
+}
+
+/* ---------- GitHub backup ---------- */
+let ghState='';
+const ghReady=()=>/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)&&cfg.gh&&cfg.path;
+async function gh(method,body){
+  const u='https://api.github.com/repos/'+cfg.repo+'/contents/'+cfg.path.split('/').map(encodeURIComponent).join('/');
+  return fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+cfg.gh,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+}
+async function backup(){
+  if(sample||!ghReady())return;
+  ghState='Backing up…';
+  try{
+    for(let n=0;n<3;n++){
+      const r=await gh('GET');let sha,remote={};
+      if(r.status===200){const j=await r.json();sha=j.sha;
+        const c=validCards(JSON.parse(atob(j.content.replace(/\s/g,''))).cards);
+        if(!c)throw Error(cfg.path+' exists in that repo but is not an Embers file. Pick another file name.');
+        remote=c}
+      else if(r.status===401)throw Error('GitHub rejected that token.');
+      else if(r.status===404){
+        const rr=await fetch('https://api.github.com/repos/'+cfg.repo,{headers:{Authorization:'Bearer '+cfg.gh}});
+        if(!rr.ok)throw Error('GitHub can’t find that repo with this token.');
+        if(!(await rr.json()).private)throw Error('That repo is public. Use a private one for your progress.');
+      }else throw Error('GitHub returned an error ('+r.status+').');
+      const before=JSON.stringify(remote);
+      cards=merge(remote,cards);await put('cards',cards);
+      const snap=JSON.stringify(cards);
+      if(sha&&snap===before){ghState='Backed up';await clean(snap);return}
+      const w=await gh('PUT',{message:'Update progress',content:btoa(JSON.stringify({app:'embers',v:1,cards})),sha});
+      if(w.ok){ghState='Backed up';await clean(snap);return}
+      if(w.status!==409&&w.status!==422)throw Error(w.status===403||w.status===404?'That GitHub token can’t write to the repo. It needs Contents: read and write.':'GitHub returned an error ('+w.status+').');
+    }
+    throw Error('GitHub was busy. Try again.');
+  }catch(e){ghState='Not backed up: '+(e instanceof TypeError?'no connection.':e instanceof SyntaxError?cfg.path+' in that repo can’t be read.':e.message)}
+}
+async function clean(snap){if(snap===JSON.stringify(cards)){dirty=false;await put('dirty',false)}}
+async function backupAndDraw(){await backup();if(!S)draw()}
+
+/* ---------- strokes (KanjiVG) ---------- */
+const kvg=new Map();
+function strokes(ch){
+  if(!kvg.has(ch))kvg.set(ch,(async()=>{
+    const key='kvg:'+ch;let d=await get(key).catch(()=>null);if(d)return d;
+    const r=await fetch('https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/'+ch.codePointAt(0).toString(16).padStart(5,'0')+'.svg');
+    if(!r.ok)throw 0;const t=await r.text();
+    d={p:[...t.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(m=>m[1]),n:[...t.matchAll(/matrix\(1 0 0 1 ([\d.-]+) ([\d.-]+)\)/g)].map(m=>[+m[1],+m[2]])};
+    if(!d.p.length)throw 0;put(key,d).catch(()=>{});return d;
+  })().catch(()=>{kvg.delete(ch);return null}));
+  return kvg.get(ch);
+}
+const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
+function squares(w){
+  const cs=[...w.replace(/[〜~]/g,'')],s=cs.length<=3?104:cs.length===4?80:64;
+  return`<div class="sq" style="--s:${s}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
+}
+function hydrate(){document.querySelectorAll('.sq button:not([data-on])').forEach(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,hasKanji(b.dataset.ch))})}
+let anim=0;
+async function showStroke(ch){
+  const d=await strokes(ch),D=$('#dlg');D.dataset.back=D.open?D.dataset.word||'':'';
+  D.innerHTML=`<div class="dia"><div class="one">${d?svg(d,true):`<span class="ph" lang="ja">${esc(ch)}</span>`}</div>
+   <p class="sub" style="text-align:center;margin:0 0 16px">${d?d.p.length+(d.p.length===1?' stroke':' strokes'):'Stroke order isn’t available for this one right now.'}</p>
+   <div class="two"><button class="alt" data-a="play" ${d?'':'disabled'}>Play again</button><button class="big" data-a="close">Done</button></div></div>`;
+  if(!D.open)D.showModal();if(d)play();
+}
+async function play(){
+  const run=++anim,ps=[...document.querySelectorAll('.one .s')],tx=[...document.querySelectorAll('.one text')];
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  ps.forEach(p=>{const l=p.getTotalLength();p.style.transition='none';p.style.strokeDasharray=l+1;p.style.strokeDashoffset=l+1;p.style.opacity=0});tx.forEach(t=>t.style.opacity=0);
+  for(let i=0;i<ps.length;i++){
+    const ms=Math.max(220,ps[i].getTotalLength()*7);ps[i].getBoundingClientRect();
+    ps[i].style.opacity=1;if(tx[i])tx[i].style.opacity=1;
+    ps[i].style.transition=`stroke-dashoffset ${ms}ms linear`;ps[i].style.strokeDashoffset=0;
+    await new Promise(f=>setTimeout(f,ms+160));if(run!==anim)return;
+  }
+}
+
+/* ---------- screens ---------- */
+function draw(){
+  const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
+  if(S){A.innerHTML=S.done?finish():session();hydrate();return}
+  N.innerHTML=[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
+  const m=(saveErr?'<div class="msg" role="alert">This browser isn’t letting Embers save. Export your progress from Settings before closing.</div>':'')+(note?`<div class="msg" role="status">${esc(note)}</div>`:'')+(busy?`<div class="msg ok" role="status">${esc(busy)}</div>`:'');
+  A.innerHTML=m+(view==='today'?today():view==='words'?words():settings());
+}
+function today(){
+  if(!deck||!deck.words.length)return`<div class="stack" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
+   <p class="sub">See the English, write the Japanese on paper, and mark yourself honestly. Connect WaniKani to load your burned vocabulary.</p>
+   <button class="big" data-a="go" data-v="settings">Connect WaniKani</button><button class="alt" data-a="sample">Try it with sample words</button></div>`;
+  const p=plan(deck.words,cards,cfg,dayOf()),sn=planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()).length,n=p.q.length;
+  const anySeen=Object.values(cards).some(c=>c.e&&c.e.h.length);
+  return`${sample?'<div class="msg ok">Sample words. Nothing here is saved. <button data-a="unsample" style="text-decoration:underline">Leave sample</button></div>':''}
+  <div class="stack"><div class="num">${n}</div>
+   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} to write today: ${p.rev} to review, ${p.neu} new`:'Done for today.'}</p>
+   <button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>
+   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first words'}</button></div>
+  <div class="rows">${p.held?`<div class="row"><span>Held for tomorrow by your daily limit</span><b>${p.held}</b></div>`:''}
+   <div class="row"><span>Started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
+   ${['e','w','j'].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
+   ${!sample&&!ghReady()?`<button class="row" data-a="go" data-v="settings"><span>Progress is only on this device</span><b>Set up backup</b></button>`:''}
+   ${ghState.startsWith('Not')?`<button class="row" data-a="go" data-v="settings"><span>${esc(ghState)}</span></button>`:''}</div>`;
+}
+function recent(k){const d=dayOf()-30;let n=0,r=0;for(const c of Object.values(cards))if(c[k])for(const[x,g]of c[k].h)if(x>d){n++;r+=g===2}return n?Math.round(r/n*100):null}
+
+function shape(w){
+  const c=w.w.replace(/[〜~]/g,'');
+  return hasKanji(c)?[...c].map(x=>hasKanji(x)?'□':x).join(''):c[0]+'○'.repeat([...c].length-1);
+}
+const twin=w=>deck.words.some(x=>x.id!==w.id&&x.m[0].toLowerCase()===w.m[0].toLowerCase());
+const english=w=>`<div><div class="en">${esc(w.m[0])}</div>${w.m.length>1?`<div class="sub" style="font-size:18px;margin-top:4px">${esc(w.m.slice(1).join(', '))}</div>`:''}</div>`;
+const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
+const audio=w=>w.au?`<button class="quiet" data-a="audio" data-id="${w.id}">Play audio</button>`:'';
+const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t']};
+const marks=k=>`<div class="marks">${[2,1,0].map((g,i)=>`<button data-a="grade" data-g="${g}">${mark(g)}${LAB[k][i]}</button>`).join('')}</div>`;
+
+function session(){
+  const it=S.q[S.pos],w=word(it.id),k=it.ks[S.step],shown=S.shown;
+  let task,body,foot=`<button class="big" data-a="show">${k==='w'?'Check my writing':'Show answer'}</button>`;
+  if(k==='e'){
+    const both=it.ks.includes('w');
+    task=shown?(both?'Did you know the word?':'Did you have it?'):both?'Write it in Japanese on paper':'Say it in Japanese';
+    body=english(w)+`<div class="sub">${esc(w.pos.join(', '))}</div>`;
+    if(!shown)body+=S.hint||twin(w)?`<div class="jp" aria-label="Shape of the word">${ja(shape(w))}</div>${S.hint?'':'<div class="sub">Another of your words means this too, so here’s its shape.</div>'}`:`<div><button class="quiet" data-a="hint" style="padding-left:0">Show the shape of the word</button></div>`;
+    else body+=both?`<div class="kana">${ja(w.r.join('、'))}</div>`:squares(w.w)+`<div class="kana">${ja(w.r.join('、'))}</div>`+example(w);
+  }else if(k==='w'){
+    task=shown?'Compare with your paper. Tap a character to watch it.':it.ks.length>1?'Now the kanji, if you haven’t written it yet':'Write the kanji on paper';
+    body=english(w)+`<div class="kana">${ja(w.r.join('、'))}</div>`+(shown?squares(w.w)+example(w):'');
+  }else if(k==='j'){
+    task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
+    body=`<div class="jp">${ja(w.w)}</div>`+(shown?`<div class="kana">${ja(w.r.join('、'))}</div>${english(w)}${example(w)}`:'');
+  }else{
+    const s=w.ss[it.ix];
+    task=S.tags?'What went wrong?':shown?'Yours can differ and still be right. Check meaning and grammar.':'Write this in Japanese on paper';
+    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}</div>`:'')+(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding-left:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
+    if(S.tags){body+=`<div class="chips">${TAGS.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div>`;foot='<button class="big" data-a="tagdone">Next</button>'}
+  }
+  if(shown&&!S.tags)foot=marks(k);
+  return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
+  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}${shown&&k!=='s'?audio(w):''}</div><div class="foot">${foot}</div></div>`;
+}
+function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=s.indexOf(stem);return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(stem)+'</mark>'+esc(s.slice(i+stem.length))}
+function finish(){
+  const t=S.tally,ks=Object.keys(t);
+  return`<div class="sess"><div class="mid"><div class="en">${ks.length?'Done.':'Stopped early.'}</div><div>${ks.map(k=>`<div class="row"><span>${SK[k]}</span><span>${[2,1,0].map(g=>`${mark(g).replace('class="m"','class="m" width="18"')} ${t[k][g]}`).join('&ensp; ')}</span></div>`).join('')}</div>
+   ${S.missed.length?`<div><div class="sub">Back tomorrow</div><div class="jp mids">${ja([...new Set(S.missed)].map(i=>word(i).w).join('　'))}</div></div>`:''}</div>
+   <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
+}
+function begin(items){if(!items.length)return;S={q:items,pos:0,step:0,shown:false,hint:false,tags:null,undo:[],tally:{},missed:[]};note='';scrollTo(0,0);draw();warm()}
+/* fetch the next few words' strokes ahead of time */
+function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(it.ks[0]!=='s'&&it.ks[0]!=='j')for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
+function advance(){
+  const it=S.q[S.pos];
+  if(S.step<it.ks.length-1)S.step++;else{S.pos++;S.step=0}
+  S.shown=S.hint=false;S.tags=null;
+  if(S.pos>=S.q.length){S.done=true;backupAndDraw()}else warm();
+  scrollTo(0,0);draw();
+}
+function doGrade(g){
+  const it=S.q[S.pos],k=it.ks[S.step],day=dayOf();
+  S.undo.push({id:it.id,card:structuredClone(cards[it.id]),pos:S.pos,step:S.step,len:S.q.length,tally:structuredClone(S.tally),missed:[...S.missed]});
+  if(it.again){if(g===0)S.q.push({...it,ks:[k]});return advance()}
+  const c=cards[it.id]||(cards[it.id]={});
+  if(c.n==null){c.n=day;c.j={i:0,due:day+14,t:Date.now(),h:[]}}
+  c[k]=grade(k,c[k],g,day);save();
+  (S.tally[k]=S.tally[k]||[0,0,0])[g]++;
+  if(g===0){S.missed.push(it.id);if(k!=='s')S.q.push({id:it.id,ks:[k],again:true})}
+  if(k==='s'&&g<2){S.tags=new Set;return draw()}
+  advance();
+}
+function undo(){
+  const u=S.undo.pop();if(!u)return;
+  if(u.card)cards[u.id]=u.card;else delete cards[u.id];save();
+  S.q.length=u.len;Object.assign(S,{pos:u.pos,step:u.step,shown:true,hint:false,tags:null,tally:u.tally,missed:u.missed});draw();
+}
+
+function wordRows(){
+  let L=deck.words;const last=(c,k)=>c&&c[k]&&c[k].h.length?c[k].h.at(-1)[1]:null;
+  if(filter==='weak')L=L.filter(w=>['e','w','j'].some(k=>{const g=last(cards[w.id],k);return g!=null&&g<2}));
+  if(filter==='new')L=L.filter(w=>!cards[w.id]);
+  const s=q.trim().toLowerCase();
+  if(s)L=L.filter(w=>w.w.includes(s)||w.r.some(r=>r.includes(s))||w.m.some(m=>m.toLowerCase().includes(s)));
+  if(!L.length)return'<p class="sub">No words match.</p>';
+  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${ja(w.w)}<span class="sub">${esc(w.m[0])}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
+}
+function words(){
+  if(!deck)return'<p class="sub">Your burned words will show here once WaniKani is connected.</p>';
+  const tg={};for(const c of Object.values(cards))if(c.s&&c.s.k)for(const t in c.s.k)tg[t]=(tg[t]||0)+c.s.k[t];
+  const T=Object.entries(tg).sort((a,b)=>b[1]-a[1]);
+  return`<input id="q" type="search" placeholder="Search" aria-label="Search words" value="${esc(q)}" style="margin:0 0 12px">
+  <div class="chips">${[['all','All'],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div>
+  ${T.length?`<p class="sub">Sentence trouble: ${T.map(([t,n])=>esc(t.toLowerCase())+' '+n).join(', ')}</p>`:''}
+  <p class="sub" style="text-align:right;font-size:13px;margin:12px 0 0">Recall, writing, reading</p><div id="wl">${wordRows()}</div>`;
+}
+function showWord(id){
+  const w=word(id),c=cards[id]||{},D=$('#dlg'),d=dayOf();D.dataset.word=id;D.dataset.back='';
+  D.innerHTML=`<div class="dia stack">${squares(w.w)}<div class="kana">${ja(w.r.join('、'))}</div><div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
+  ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, ${c[k].due<=d?'due now':'next in '+(c[k].due-d)+(c[k].due-d===1?' day':' days')}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
+  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}${audio(w)}<button class="big" data-a="close">Done</button></div>`;
+  if(!D.open)D.showModal();D.scrollTop=0;hydrate();
+}
+function settings(){
+  const n=(k,t,h,max)=>`<label>${t}<small>${h}</small><input type="number" inputmode="numeric" min="0" max="${max}" data-c="${k}" value="${cfg[k]}"></label>`;
+  return`<div class="stack"><h2>WaniKani</h2>
+  <label>API token<small>Make a read-only one in WaniKani under Settings, API Tokens. It stays on this device.</small><input type="password" autocomplete="off" data-c="wk" value="${esc(cfg.wk)}"></label>
+  <button class="alt" data-a="sync" ${busy?'disabled':''}>${deck&&!sample?'Update burned words':'Load burned words'}</button>
+  ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
+  <h2>Daily amount</h2>
+  ${n('perDay','New words','How many burned words to bring back each day',100)}${n('cap','Most words in a day','Reviews come first, then new words fill what’s left',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}
+  <h2>Backup to GitHub</h2>
+  <label>Private repo<small>Written as owner/name</small><input autocapitalize="off" autocorrect="off" spellcheck="false" data-c="repo" value="${esc(cfg.repo)}" placeholder="yourname/embers-data"></label>
+  <label>GitHub token<small>Fine-grained, for that repo only, with Contents: read and write. It stays on this device.</small><input type="password" autocomplete="off" data-c="gh" value="${esc(cfg.gh)}"></label>
+  <label>File name<input autocapitalize="off" autocorrect="off" spellcheck="false" data-c="path" value="${esc(cfg.path)}"></label>
+  <button class="alt" data-a="backup">Back up now</button>${ghState?`<p class="help" role="status">${esc(ghState)}</p>`:''}
+  <h2>Copy of your progress</h2>
+  <div class="two"><button class="alt" data-a="export">Export</button><button class="alt" data-a="import">Import</button></div>
+  <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
+}
+
+/* ---------- sample ---------- */
+const SAMPLE=(()=>{const x=(id,w,r,m,pos,j,e)=>({id,w,r:[r],m,pos:[pos],ss:[[j,e]],au:'',lv:1,b:id});return{known:'食物水飲学校行友達会山人大前',at:0,kc:{},words:[
+ x(1,'食べ物','たべもの',['Food'],'noun','食べ物がありません。','There is no food.'),
+ x(2,'飲む','のむ',['To drink'],'godan verb','水を飲みます。','I drink water.'),
+ x(3,'学校','がっこう',['School'],'noun','学校に行きます。','I go to school.'),
+ x(4,'友達','ともだち',['Friend'],'noun','友達に会いました。','I met a friend.'),
+ x(5,'大きい','おおきい',['Big','Large'],'い adjective','あの山は大きいです。','That mountain is big.'),
+ x(6,'名前','なまえ',['Name'],'noun','お名前は何ですか。','What is your name?')]}})();
+function leaveSample(){if(!sample)return;({deck,cards}=real);sample=false;real=null}
+
+/* ---------- events ---------- */
+let player=null;
+const ACT={
+  go:b=>{view=b.dataset.v;note='';scrollTo(0,0);draw()},
+  sample:()=>{real={deck,cards};deck=SAMPLE;cards={};sample=true;draw()},
+  unsample:()=>{leaveSample();draw()},
+  start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q),
+  sentences:()=>begin(planSentences(deck.words,cards,deck.known,cfg.sent,dayOf())),
+  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g),undo,
+  tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
+  tagdone:()=>{const s=cards[S.q[S.pos].id].s;s.k={...s.k};for(const t of S.tags)s.k[t]=(s.k[t]||0)+1;save();advance()},
+  quit:()=>{S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
+  audio:b=>{if(player)player.pause();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.textContent='Audio unavailable'})},
+  stroke:b=>showStroke(b.dataset.ch),play,close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
+  word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;draw()},
+  sync:()=>{leaveSample();syncDeck()},
+  backup:async()=>{if(!ghReady()){ghState='Fill in the repo and token first.';return draw()}leaveSample();ghState='Backing up…';draw();await backup();draw()},
+  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'embers',v:1,cards:sample?real.cards:cards})],{type:'application/json'}));a.download='embers-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},
+  import:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{leaveSample();try{const c=validCards(JSON.parse(await i.files[0].text()).cards);if(!c)throw 0;cards=merge(cards,c);await save();note='Progress imported.'}catch(e){note='That file isn’t an Embers export.'}scrollTo(0,0);draw()};i.click()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b)});
+$('#dlg').addEventListener('close',()=>{anim++;$('#dlg').dataset.word=''});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#wl').innerHTML=wordRows()}});
+document.addEventListener('change',e=>{
+  const k=e.target.dataset.c;if(!k)return;let v=e.target.value.trim();
+  if(typeof DEF[k]==='number'){v=Math.round(+v);if(!Number.isFinite(v)||e.target.value==='')v=DEF[k];v=Math.max(0,Math.min(+e.target.max,v));e.target.value=v}
+  if(k==='repo')e.target.value=v=v.replace(/^https?:\/\/github\.com\//,'').replace(/(\.git)?\/*$/,'');
+  cfg[k]=v;put('cfg',cfg).catch(()=>{saveErr=true;draw()});
+});
+document.addEventListener('keydown',e=>{
+  if(!S||S.done||$('#dlg').open||e.metaKey||e.ctrlKey||e.target.closest('button'))return;
+  if(e.key===' '&&!S.shown){e.preventDefault();ACT.show()}
+  else if(S.shown&&!S.tags&&'123'.includes(e.key))doGrade(3-e.key);
+});
+let shownDay=dayOf();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!S&&dayOf()!==shownDay){shownDay=dayOf();draw()}});
+(async()=>{
+  try{cfg={...DEF,...await get('cfg')};cards=await get('cards')||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
+  draw();
+  if(ghReady())await backupAndDraw();
+  if(cfg.wk&&deck&&Date.now()-deck.at>864e5&&!S){await syncDeck()}
+})();
+</script>
+</body>
+</html>
