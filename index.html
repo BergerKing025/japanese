@@ -680,18 +680,20 @@ const waits=w=>{const c=cards[w.id];return!!c&&c.n!=null&&(isDue(c.e,Date.now())
 function wordRows(){
   let L=deck.words;const last=(c,k)=>c&&c[k]&&c[k].h.length?c[k].h.at(-1)[1]:null;
   if(filter==='weak')L=L.filter(w=>['e','w','j'].some(k=>{const g=last(cards[w.id],k);return g!=null&&g<2}));
-  if(filter==='new')L=L.filter(w=>!cards[w.id]);
+  const begun=w=>cards[w.id]&&cards[w.id].n!=null,next=w=>Math.min(...(hasKanji(w.w)?['e','w']:['e']).map(k=>cards[w.id][k]?cards[w.id][k].at:0));
+  if(filter==='new')L=L.filter(w=>!begun(w));
+  if(filter==='started')L=L.filter(begun).sort((a,b)=>next(a)-next(b));
   const s=q.trim().toLowerCase();
   if(s)L=L.filter(w=>w.w.includes(s)||w.r.some(r=>r.includes(s))||w.m.some(m=>m.toLowerCase().includes(s)));
-  if(!L.length)return'<p class="sub">No words match.</p>';
-  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
+  if(!L.length)return`<p class="sub">${filter==='started'&&!s?'Words show up here once you’ve learned them.':'No words match.'}</p>`;
+  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}${filter==='started'&&!waits(w)?', next '+when(next(w)):''}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
 }
 function words(){
   if(!deck)return'<p class="sub">Your burned words will show here once WaniKani is connected.</p>';
   const sum=k=>{const g={};for(const c of Object.values(cards))if(c[k]&&c[k].k)for(const t in c[k].k)g[t]=(g[t]||0)+c[k].k[t];return Object.entries(g).sort((a,b)=>b[1]-a[1])};
   const T=sum('s'),TL=sum('l');
   return`<div class="find"><input id="wordfind" name="embers-word-filter" autocomplete="off" type="search" placeholder="Search" aria-label="Search words" value="${esc(q)}" style="margin:0 0 12px">
-  <div class="chips">${[['all','All'],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div></div>
+  <div class="chips">${[['all','All'],['started','Started '+Object.values(cards).filter(c=>c.n!=null).length],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div></div>
   ${[['Sentence trouble',T],['Listening trouble',TL]].map(([h,L])=>L.length?`<p class="sub">${h}: ${L.map(([t,n])=>esc(t[0].toLowerCase()+t.slice(1))+' '+n).join(', ')}</p>`:'').join('')}
   <p class="sub" style="text-align:right;font-size:13px;margin:12px 0 0">Recall, writing, reading</p><div id="wl">${wordRows()}</div>`;
 }
