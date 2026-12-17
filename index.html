@@ -64,6 +64,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 textarea.ans{width:100%;margin-top:0;border:1px solid var(--grid);border-radius:10px;padding:12px;background:#fff;font:400 20px/1.5 var(--ja);color:inherit;resize:vertical}
 input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 .said{font-size:15px;color:var(--soft)}.said [lang=ja]{font-size:20px;color:var(--ink)}
+.hear{display:flex;align-items:center;gap:14px}.hear [data-a=play1]{width:88px;height:88px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none}.hear [data-a=play1] svg{width:38px;height:38px}.hear .alt{width:auto;padding:12px 18px}
 .judge{background:var(--wash);border-radius:10px;padding:11px 14px;font-size:15px}.judge p{margin:0}.judge p+p{margin-top:6px}.judge [lang=ja]{font-size:18px}
 .foot .big{margin-top:10px}.foot .quiet{display:block;width:100%;text-align:center}
 .m{color:var(--shu);display:inline-block;vertical-align:middle}
@@ -107,15 +108,16 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 <script>
 "use strict";
 /* ---------- scheduling ----------
-   Four separate skills per word:
+   Five separate skills per word:
      e  English -> Japanese, typed     w  writing the kanji on paper
      j  Japanese -> English reading    s  English -> Japanese sentence, typed
+     l  listening to a sentence, meaning typed in English
    A track is {i:stage 1-8, at:due ms, t:last change ms, h:[[day,grade],...], k:{tag:count}}
    Grades: 2 = right, 1 = partly, 0 = missed.
    Stages and drops follow WaniKani's, except the first gap is 3 hours rather than 4,
    and stage 8 repeats every four months instead of burning. */
 const HOUR=36e5,GAP=[0,3,8,23,47,167,335,719,2879].map(h=>h*HOUR);
-const START={e:1,w:1,j:6,s:4};
+const START={e:1,w:1,j:6,s:4,l:4};
 const dayOf=(ms=Date.now())=>Math.floor((ms-new Date(ms).getTimezoneOffset()*6e4)/864e5);
 const step=(i,g)=>g===2?Math.min(8,i+1):g===1?i:Math.max(1,i-(i>=5?2:1));
 const seed=(k,t)=>({i:START[k],at:t+GAP[START[k]],t,h:[]});
@@ -133,20 +135,21 @@ function upgrade(k,t){
 const hasKanji=w=>/[\p{Script=Han}]/u.test(w);
 const isDue=(tr,now)=>!tr||tr.at<=now;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const doneOn=(c,ks,day)=>ks.some(k=>c[k]&&c[k].h.length&&c[k].h.at(-1)[0]===day);
 function plan(words,cards,cfg,day,now=Date.now()){
   const rev=[],fresh=[],ahead=[];let intro=0,done=0;
   for(const w of words){
     const c=cards[w.id];
     if(!c||c.n==null){fresh.push(w);continue}
     if(c.n===day)intro++;
-    const on=['e','w','j'].some(k=>c[k]&&c[k].h.length&&c[k].h.at(-1)[0]===day);
+    const on=doneOn(c,['e','w','j'],day);
     if(on)done++;
     const rw=hasKanji(w.w)?['e','w']:['e'],ks=rw.filter(k=>isDue(c[k],now));
     if(ks.length)rev.push({id:w.id,ks});
     else{
       ahead.push(Math.min(...rw.map(k=>c[k].at)));
       /* never test reading on a day the answer was already shown */
-      if(!on&&isDue(c.j,now))rev.push({id:w.id,ks:['j']});
+      if(!on&&!doneOn(c,['s','l'],day)&&isDue(c.j,now))rev.push({id:w.id,ks:['j']});
     }
   }
   fresh.sort((a,b)=>a.b-b.b);
@@ -170,12 +173,32 @@ function planSentences(words,cards,known,n,day,now=Date.now()){
   const fresh=pool.map(pick).sort((a,b)=>a.hard-b.hard||a.len-b.len);
   return[...due.map(pick),...fresh].slice(0,Math.max(0,n-done)).map(x=>({id:x.id,ix:x.ix,ks:['s']}));
 }
+/* only words already recalled, and never one seen today or waiting for review */
+function planListening(words,cards,known,n,day,now=Date.now()){
+  const K=new Set(known);let done=0;const due=[],pool=[];
+  for(const w of words){
+    const c=cards[w.id];if(!w.ss.length||!c||!c.e||!c.e.h.length)continue;
+    if(doneOn(c,['l'],day)){done++;continue}
+    if(c.n===day||doneOn(c,['e','w','j','s'],day)||isDue(c.e,now)||hasKanji(w.w)&&isDue(c.w,now))continue;
+    if(c.l){if(c.l.at<=now)due.push({w,c})}
+    else if(c.e.h.at(-1)[1]>0)pool.push({w,c});
+  }
+  const pick=({w,c})=>{
+    /* the shortest sentence is the one shown in word reviews, so it comes last */
+    const seen=w.ss.reduce((b,s,i)=>s[0].length<w.ss[b][0].length?i:b,0);
+    const o=w.ss.map((s,ix)=>({id:w.id,ix,old:ix===seen,hard:[...new Set(s[0])].filter(x=>hasKanji(x)&&!K.has(x)&&!w.w.includes(x)).length,len:s[0].length})).sort((a,b)=>a.old-b.old||a.hard-b.hard||a.len-b.len);
+    return o[(c.l?c.l.h.length:0)%o.length];
+  };
+  due.sort((a,b)=>a.c.l.at-b.c.l.at);
+  const fresh=pool.map(pick).sort((a,b)=>a.hard-b.hard||a.len-b.len);
+  return[...due.map(pick),...fresh].slice(0,Math.max(0,n-done)).map(x=>({id:x.id,ix:x.ix,ks:['l']}));
+}
 function merge(a,b){
   const out={...a};
   for(const id in b){
     const x=out[id]||{},y=b[id],z={...x};
     z.n=x.n==null?y.n:y.n==null?x.n:Math.min(x.n,y.n);
-    for(const k of['e','w','j','s'])if(y[k]&&(!x[k]||y[k].t>x[k].t))z[k]=y[k];
+    for(const k of['e','w','j','s','l'])if(y[k]&&(!x[k]||y[k].t>x[k].t))z[k]=y[k];
     out[id]=z;
   }
   return out;
@@ -186,15 +209,16 @@ function validCards(o){
   for(const id in o){
     if(!/^\d+$/.test(id)||!o[id]||typeof o[id]!=='object')continue;
     const c={};if(Number.isFinite(o[id].n))c.n=o[id].n;
-    for(const k of['e','w','j','s']){const t=o[id][k];
+    for(const k of['e','w','j','s','l']){const t=o[id][k];
       if(t&&[t.i,t.t].every(Number.isFinite)&&Array.isArray(t.h)&&t.h.every(x=>Array.isArray(x)&&x.every(Number.isFinite))){
         c[k]=upgrade(k,{i:Math.max(1,Math.min(8,t.i)),at:t.at,t:t.t,h:t.h});
-        if(t.k&&typeof t.k==='object'){c[k].k={};for(const g of TAGS)if(Number.isFinite(t.k[g]))c[k].k[g]=t.k[g]}
+        if(t.k&&typeof t.k==='object'){c[k].k={};for(const g of[...TAGS,...LTAGS])if(Number.isFinite(t.k[g]))c[k].k[g]=t.k[g]}
       }}
     out[id]=c;
   }
   return out;
 }
+const LTAGS=['Word I don’t know','Known word I didn’t catch','Grammar'];
 const TAGS=['Particles','Verb form','Word order','Vocabulary','Kanji'];
 
 /* ---------- checking typed answers ---------- */
@@ -244,7 +268,7 @@ const idb=new Promise((ok,no)=>{const r=indexedDB.open('embers',1);r.onupgradene
 const kv=async(mode,f)=>{const db=await idb;return new Promise((ok,no)=>{const tx=db.transaction('kv',mode),q=f(tx.objectStore('kv'));tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(tx.error)})};
 const get=k=>kv('readonly',s=>s.get(k)),put=(k,v)=>kv('readwrite',s=>s.put(v,k));
 
-const DEF={perDay:5,pause:50,sent:3,ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
+const DEF={perDay:5,pause:50,sent:3,listen:3,ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
 let cfg={...DEF},cards={},deck=null,view='today',S=null,note='',busy='',filter='all',q='',sample=false,real=null,dirty=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -254,7 +278,7 @@ const MARK={
  2:'<circle cx="12" cy="12" r="8.5"/>',1:'<path d="M12 4 21 20H3Z"/>',0:'<path d="M5 5 19 19M19 5 5 19"/>'};
 const NAME={2:'right',1:'partly',0:'missed'};
 const mark=g=>`<svg class="m" viewBox="0 0 24 24" role="img" aria-label="${NAME[g]}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${MARK[g]}</svg>`;
-const SK={e:'English to Japanese',w:'Writing',j:'Japanese to English',s:'Sentences'};
+const SK={e:'English to Japanese',w:'Writing',j:'Japanese to English',s:'Sentences',l:'Listening'};
 let saveErr=false;
 async function save(){if(sample)return;dirty=true;try{await put('cards',cards);await put('dirty',true);saveErr=false}catch(e){saveErr=true}}
 
@@ -395,16 +419,18 @@ function today(){
   if(!deck||!deck.words.length)return`<div class="stack" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
    <p class="sub">Learn the strokes, write each word on paper, then recall it from the English. Connect WaniKani to load your burned vocabulary.</p>
    <button class="big" data-a="go" data-v="settings">Connect WaniKani</button><button class="alt" data-a="sample">Try it with sample words</button></div>`;
-  const p=plan(deck.words,cards,cfg,dayOf()),sn=planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()).length,n=p.q.length;
+  const p=plan(deck.words,cards,cfg,dayOf()),sn=planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()).length,n=p.q.length,ln=planListening(deck.words,cards,deck.known,cfg.listen,dayOf()).length;
+  const heard=Object.values(cards).some(c=>c.l);
   const anySeen=Object.values(cards).some(c=>c.e&&c.e.h.length);
   return`${sample?'<div class="msg ok">Sample words. Nothing here is saved. <button data-a="unsample" style="text-decoration:underline">Leave sample</button></div>':''}
   <div class="stack"><div class="num">${n}</div>
    <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} now: ${p.rev} to review, ${p.neu} to learn`:p.next?`Next review ${when(p.next)}: ${p.pend} ${p.pend===1?'word':'words'}`:'Nothing left to review.'}</p>
    ${n||!p.left?`<button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>`:`<button class="big" data-a="more">Learn ${Math.min(5,p.left)} more</button>`}
-   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first review'}</button></div>
+   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first review'}</button>
+   <button class="alt" data-a="listen" ${ln?'':'disabled'}>${ln?`Listen to ${ln} ${ln===1?'sentence':'sentences'}`:heard?'No listening left today':'Listening opens once words have had a day off'}</button></div>
   <div class="rows">${n&&p.next?`<div class="row"><span>Next review</span><b>${when(p.next)}</b></div>`:''}${p.paused?`<div class="row"><span>New words paused while reviews are high</span></div>`:''}
    <div class="row"><span>Started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
-   ${['e','w','j'].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
+   ${['e','w','j',...(heard?['l']:[])].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
    ${!sample&&!ghReady()?`<button class="row" data-a="go" data-v="settings"><span>Progress is only on this device</span><b>Set up backup</b></button>`:''}
    ${ghState.startsWith('Not')?`<button class="row" data-a="go" data-v="settings"><span>${esc(ghState)}</span></button>`:''}</div>`;
 }
@@ -426,11 +452,12 @@ const SPK='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fi
 const say=t=>'speechSynthesis'in window?`<button class="snd in" data-a="say" data-t="${esc(t)}" aria-label="Play sentence">${SPK}</button>`:'';
 const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio">${SPK}</button>`:'';
 const reading=w=>`<div class="kana say">${ja(w.r.join('、'))}${audio(w)}</div>`;
-const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t']};
+const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t'],l:['Understood','Got the gist','Missed it']};
 const QN={e:'The word',w:'The kanji'};
-const typed=it=>it.ks[0]==='e'||it.ks[0]==='s';
+const typed=it=>'esl'.includes(it.ks[0][0])&&it.ks[0]!=='learn';
+const chips=(L,q)=>`<div class="stack"><div class="sub">${q}</div><div class="chips">${L.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div></div>`;
 const marks=(k,two,sel)=>`<div class="${two?'g2':''}">${two?`<div class="sub">${QN[k]}</div>`:''}<div class="marks ${two?'row3':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" ${sel?`aria-pressed="${S.got[k]===g}"`:''}>${mark(g)}${(two?['Right','Partly','Missed']:LAB[k])[i]}</button>`).join('')}</div></div>`;
-const said=()=>S.ans.trim()?`<div class="said">You typed<br>${ja(S.ans.trim())}</div>`:'';
+const said=en=>S.ans.trim()?`<div class="said">You typed<br>${en?`<span style="color:var(--ink);font-size:17px">${esc(S.ans.trim())}</span>`:ja(S.ans.trim())}</div>`:'';
 function verdict(){
   const j=S.judge;if(!j)return'';
   return`<div class="judge" role="status"><p>${esc(j.msg)}</p>${j.fix?`<p>${ja(j.fix)}</p>`:''}${j.retry?'<p><button data-a="rejudge" style="text-decoration:underline">Check again</button></p>':''}${j.g!=null?'<p class="sub">Disagree? Tap a different mark.</p>':''}</div>`;
@@ -461,12 +488,17 @@ function session(){
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
     body=`<div class="jp">${ja(w.w)}</div>`+(shown?`${reading(w)}${english(w)}${example(w)}`:'');
+  }else if(k==='l'){
+    const s=w.ss[it.ix];
+    task=shown?'Did you understand it?':'Listen, then type what it means in English';
+    body=shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div><div class="en long">${esc(s[1])}</div>${said('en')}${verdict()}<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>${S.got.l<2?chips(LTAGS,'What did you miss?'):''}`
+      :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check that your phone isn’t on silent, then tap the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
     body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
      +(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
-    if(shown&&S.got.s<2)body+=`<div class="stack"><div class="sub">What went wrong?</div><div class="chips">${TAGS.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div></div>`;
+    if(shown&&S.got.s<2)body+=chips(TAGS,'What went wrong?');
   }
   if(shown)foot=it.ks.map(x=>marks(x,it.ks.length>1,typed(it))).join('')+(typed(it)?`<button class="big" data-a="next" ${it.ks.some(x=>S.got[x]==null)?'disabled':''}>Next</button>`:'');
   return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
@@ -480,14 +512,14 @@ function finish(){
    <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
 }
 const BLANK=()=>({ans:'',judge:null,warn:'',tags:new Set,touched:false});
-function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm()}
+function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
 /* fetch the next few words' strokes ahead of time */
-function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(it.ks[0]!=='s'&&it.ks[0]!=='j')for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
+function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(!'slj'.includes(it.ks[0]))for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
   hush();
   S.pos++;S.got={};S.shown=S.hint=false;Object.assign(S,BLANK());
   if(S.pos>=S.q.length){S.done=true;backupAndDraw()}else warm();
-  scrollTo(0,0);draw();
+  scrollTo(0,0);draw();autoplay();
 }
 function snapshot(){S.undo.push(structuredClone({id:S.q[S.pos].id,card:cards[S.q[S.pos].id],pos:S.pos,len:S.q.length,tally:S.tally,missed:S.missed,learned:S.learned,got:S.got,ans:S.ans,judge:S.judge,tags:S.tags}))}
 function learned(){
@@ -508,9 +540,10 @@ function commit(){
   if(it.again){if(miss.length)S.q.push({...it,ks:miss});return advance()}
   const c=cards[it.id];
   for(const x of it.ks){c[x]=grade(x,c[x],S.got[x],day);(S.tally[x]=S.tally[x]||[0,0,0])[S.got[x]]++}
-  if(it.ks[0]==='s'&&S.got.s<2&&S.tags.size){c.s.k={...c.s.k};for(const t of S.tags)c.s.k[t]=(c.s.k[t]||0)+1}
+  const k=it.ks[0];
+  if('sl'.includes(k)&&S.got[k]<2&&S.tags.size){c[k].k={...c[k].k};for(const t of S.tags)c[k].k[t]=(c[k].k[t]||0)+1}
   save();
-  if(miss.length){S.missed.push(it.id);if(it.ks[0]!=='s')S.q.push({id:it.id,ks:miss,again:true})}
+  if(miss.length){S.missed.push(it.id);if(!'sl'.includes(k))S.q.push({id:it.id,ks:miss,again:true})}
   advance();
 }
 function check(){
@@ -521,17 +554,23 @@ function check(){
     if(j.again){S.warn=j.again;draw();return focusAns()}
     S.judge=j;S.got.e=j.g;S.shown=true;scrollTo(0,0);return draw();
   }
-  S.shown=true;scrollTo(0,0);judgeSentence();
+  hush();S.shown=true;scrollTo(0,0);
+  if(it.ks[0]==='l'){
+    const f=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(f(S.ans)===f(w.ss[it.ix][1])){S.got.l=2;S.judge={g:2,msg:'Right. It matches the translation.'}}
+    return draw();
+  }
+  judgeSentence();
 }
 function focusAns(){const a=$('#ans');if(a){a.focus();a.setSelectionRange(a.value.length,a.value.length)}}
-function giveUp(){const k=S.q[S.pos].ks[0];S.ans='';S.got[k]=0;S.shown=true;scrollTo(0,0);draw()}
+function giveUp(){hush();const k=S.q[S.pos].ks[0];S.ans='';S.got[k]=0;S.shown=true;scrollTo(0,0);draw()}
 
 /* ---------- sentence checking with Claude ---------- */
 async function judgeSentence(){
   const mine=S,pos=S.pos,it=S.q[pos],w=word(it.id),[ref,en]=w.ss[it.ix],ans=S.ans.trim();
   const set=j=>{if(S!==mine||S.pos!==pos||!S.shown)return;S.judge=j;if(j.g!=null&&!S.touched){S.got.s=j.g;S.tags=new Set(j.tags||[])}draw()};
   if(sameSentence(ans,ref))return set({g:2,msg:'Right. It matches the example.'});
-  if(!cfg.ak)return set({msg:'This isn’t identical to the example, and only Claude can tell whether it’s still right. Add a Claude API key in Settings, or mark this one yourself.'});
+  if(!cfg.ak)return set({msg:'Not identical to the example, but yours may still be right. Compare them and mark it yourself.'});
   set({msg:'Checking your sentence…'});
   try{
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(45e3),
@@ -554,7 +593,7 @@ Reply with only a JSON object: {"verdict":"right"|"partly"|"missed","feedback":"
   }catch(e){set({msg:(e.name==='TimeoutError'?'Claude took too long.':e instanceof TypeError?'Couldn’t reach Claude.':e.message)+' Mark this one yourself, or check again.',retry:true})}
 }
 function undo(){
-  const u=S.undo.pop();if(!u)return;
+  const u=S.undo.pop();if(!u)return;hush();
   if(u.card)cards[u.id]=u.card;else delete cards[u.id];save();
   S.q.length=u.len;const it=S.q[u.pos],keep=typed(it);
   Object.assign(S,{pos:u.pos,got:keep?u.got:{},shown:it.ks[0]!=='learn',hint:false,warn:'',touched:true,ans:u.ans,judge:u.judge,tags:u.tags,tally:u.tally,missed:u.missed,learned:u.learned});draw();
@@ -571,11 +610,11 @@ function wordRows(){
 }
 function words(){
   if(!deck)return'<p class="sub">Your burned words will show here once WaniKani is connected.</p>';
-  const tg={};for(const c of Object.values(cards))if(c.s&&c.s.k)for(const t in c.s.k)tg[t]=(tg[t]||0)+c.s.k[t];
-  const T=Object.entries(tg).sort((a,b)=>b[1]-a[1]);
+  const sum=k=>{const g={};for(const c of Object.values(cards))if(c[k]&&c[k].k)for(const t in c[k].k)g[t]=(g[t]||0)+c[k].k[t];return Object.entries(g).sort((a,b)=>b[1]-a[1])};
+  const T=sum('s'),TL=sum('l');
   return`<input id="q" type="search" placeholder="Search" aria-label="Search words" value="${esc(q)}" style="margin:0 0 12px">
   <div class="chips">${[['all','All'],['weak','Needs work'],['new','Not started']].map(([k,t])=>`<button data-a="filter" data-f="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div>
-  ${T.length?`<p class="sub">Sentence trouble: ${T.map(([t,n])=>esc(t.toLowerCase())+' '+n).join(', ')}</p>`:''}
+  ${[['Sentence trouble',T],['Listening trouble',TL]].map(([h,L])=>L.length?`<p class="sub">${h}: ${L.map(([t,n])=>esc(t[0].toLowerCase()+t.slice(1))+' '+n).join(', ')}</p>`:'').join('')}
   <p class="sub" style="text-align:right;font-size:13px;margin:12px 0 0">Recall, writing, reading</p><div id="wl">${wordRows()}</div>`;
 }
 function showWord(id){
@@ -592,7 +631,7 @@ function settings(){
   <button class="alt" data-a="sync" ${busy?'disabled':''}>${deck&&!sample?'Update burned words':'Load burned words'}</button>
   ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
   <h2>Daily amount</h2>
-  ${n('perDay','New words','How many burned words to relearn each day',100)}${n('pause','Pause new words at','No new words on days with this many reviews. Reviews are never held back.',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}
+  ${n('perDay','New words','How many burned words to relearn each day',100)}${n('pause','Pause new words at','No new words on days with this many reviews. Reviews are never held back.',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}${n('listen','Listening','Sentences to hear each day',50)}
   <h2>Sentence checking</h2>
   <label>Claude API key<small>Lets Claude judge your translations. Without it, only an exact match is marked for you. It stays on this device.</small><input type="password" autocomplete="off" data-c="ak" value="${esc(cfg.ak)}"></label>
   <h2>Backup to GitHub</h2>
@@ -622,10 +661,13 @@ const hush=()=>{if(player)player.pause();if('speechSynthesis'in window&&(speechS
 const voices=()=>speechSynthesis.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang)).sort((a,b)=>fine(b)-fine(a));
 const fine=v=>/premium|enhanced|natural|siri/i.test(v.name+v.voiceURI)*2+v.localService;
 if('speechSynthesis'in window)speechSynthesis.getVoices();
-function speak(t,b){
+function hear(rate){const it=S.q[S.pos];speak(word(it.id).ss[it.ix][0],null,rate)}
+/* a browser may refuse sound that no tap asked for, and the speaker button still works then */
+function autoplay(){if(S&&!S.done&&S.q[S.pos].ks[0]==='l')hear(1)}
+function speak(t,b,rate=.9){
   hush();const u=new SpeechSynthesisUtterance(t),v=voices()[0];
-  u.lang='ja-JP';u.rate=.9;if(v)u.voice=v;
-  const fail=()=>{if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> No Japanese voice on this device</span>'};
+  u.lang='ja-JP';u.rate=rate;if(v)u.voice=v;
+  const fail=()=>{if(!b){const x=$('#novoice');if(x)x.hidden=false;return}if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> No Japanese voice on this device</span>'};
   if(!v&&speechSynthesis.getVoices().length)return fail();
   u.onerror=e=>{if(!/interrupted|canceled/.test(e.error))fail()};
   speak.u=u;speechSynthesis.speak(u); // kept so it isn't collected mid-sentence
@@ -636,6 +678,10 @@ const ACT={
   unsample:()=>{leaveSample();draw()},
   start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q),
   more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q)},
+  listen:()=>{const v='speechSynthesis'in window&&speechSynthesis.getVoices();
+    if(!v||v.length&&!voices().length){note='This device has no Japanese voice, so listening can’t play here.';scrollTo(0,0);return draw()}
+    begin(planListening(deck.words,cards,deck.known,cfg.listen,dayOf()))},
+  play1:()=>hear(1),slow:()=>hear(.65),
   sentences:()=>begin(planSentences(deck.words,cards,deck.known,cfg.sent,dayOf())),
   show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
