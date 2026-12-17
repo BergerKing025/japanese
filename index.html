@@ -470,7 +470,7 @@ const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>
 function squares(w,big){
   const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
   const d=n===1?300:n===2?230:n===3?160:n===4?122:Math.floor(500/n);
-  return`<div class="sq" style="--s:${s}px;--d:${d}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
+  return`<div class="sq" style="--s:${s}px;--d:${d}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Replay the strokes of ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
 }
 async function hydrate(){
   tip(null);helpSentences();
@@ -481,16 +481,9 @@ async function hydrate(){
   if(got.includes(false))$('#nostroke').hidden=false;
 }
 let anim=0;
-async function showStroke(ch){
-  const d=await strokes(ch),D=$('#dlg');D.dataset.back=D.open?D.dataset.word||'':'';
-  D.innerHTML=`<div class="dia"><div class="one">${d?svg(d,true):`<span class="ph" lang="ja">${esc(ch)}</span>`}</div>
-   <p class="sub" style="text-align:center;margin:0 0 16px">${d?d.p.length+(d.p.length===1?' stroke':' strokes'):'Stroke order isn’t available for this one right now.'}</p>
-   <div class="two"><button class="alt" data-a="play" ${d?'':'disabled'}>Play again</button><button class="big" data-a="close">Done</button></div></div>`;
-  if(!D.open)D.showModal();if(d)play(D);
-}
 async function play(root){
   const run=++anim,ps=[...root.querySelectorAll('.s')];
-  document.querySelectorAll('.learn .s,.learn text').forEach(p=>p.removeAttribute('style'));
+  document.querySelectorAll('.sq .s,.sq text').forEach(p=>p.removeAttribute('style'));
   const num=new Map();root.querySelectorAll('svg').forEach(v=>{const t=[...v.querySelectorAll('text')];v.querySelectorAll('.s').forEach((p,i)=>num.set(p,t[i]))});
   const tx=ps.map(p=>num.get(p)).filter(Boolean);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
@@ -729,7 +722,7 @@ function session(){
     foot='<button class="big" data-a="learned">I’ve written it</button>';
   }else if(k==='e'||k==='w'){
     const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
-    task=shown?(wr?'Compare the kanji with your paper. Tap one to watch it.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
+    task=shown?(wr?'Compare the kanji with your paper. Click one to replay its strokes.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
     body=english(w);
     if(shown)body=pair(squares(w.w)+reading(w),english(w)+(k==='e'?said()+verdict():'')+example(w));
     else if(k==='w')body+=rd;
@@ -878,7 +871,7 @@ function words(){
   <p class="sub" style="text-align:right;font-size:13px;margin:12px 0 0">Recall, writing, reading</p><div id="wl">${wordRows()}</div>`;
 }
 function showWord(id){
-  const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;D.dataset.back='';
+  const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;
   D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
   ${w.ss.map(s=>`<div class="eg"><p lang="ja">${jaSent(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
@@ -961,7 +954,7 @@ const ACT={
   quit:()=>{leave();view='today';visit('#/today',true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
   say:b=>speak(b.dataset.t,b),
   audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
-  stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
+  stroke:b=>{if(b.querySelector('.s'))play(b)},replay:()=>play($('.learn')),close:()=>{anim++;$('#dlg').close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
   sync:()=>{leaveSample();syncDeck()},
   send:()=>sendSentences(),
