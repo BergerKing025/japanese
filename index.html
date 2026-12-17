@@ -55,6 +55,10 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .foot{position:sticky;bottom:0;background:#fff;padding-top:10px}
 .marks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .marks button{border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
+.marks.row3 button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px}
+.marks.row3 .m{width:22px;height:22px;margin:0;flex:none}
+.marks button[aria-pressed=true]{border-color:var(--shu);background:var(--shu-wash);box-shadow:inset 0 0 0 1px var(--shu)}
+.g2{margin-top:10px}.g2>.sub{font-size:14px;margin-bottom:4px}
 .marks button:active{background:var(--shu-wash)}
 .m{color:var(--shu);display:inline-block;vertical-align:middle}
 .marks .m{width:34px;height:34px;display:block;margin:0 auto 4px}
@@ -103,7 +107,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
    A track is {i:rung, due:day, t:last change ms, h:[[day,grade],...], k:{tag:count}}
    Grades: 2 = right, 1 = partly, 0 = missed. */
 const LADDER={e:[1,3,7,21,60,150,365],w:[1,3,7,21,60,150,365],j:[7,30,90,180,365],s:[3,10,30,90,180,365]};
-const FIRST={e:[0,1,3],w:[0,1,3],j:[0,0,1],s:[0,0,2]};
+const FIRST={e:[0,1,2],w:[0,1,2],j:[0,0,1],s:[0,0,2]};
 const dayOf=(ms=Date.now())=>Math.floor((ms-new Date(ms).getTimezoneOffset()*6e4)/864e5);
 function grade(k,tr,g,day,now=Date.now(),rnd=Math.random){
   const L=LADDER[k],fresh=!tr||!tr.h.length;
@@ -138,8 +142,8 @@ function plan(words,cards,cfg,day){
   rev=rev.slice(0,room);
   fresh.sort((a,b)=>a.b-b.b);
   const nNew=Math.max(0,Math.min(cfg.perDay-introToday,room-rev.length));
-  const neu=fresh.slice(0,nNew).map(w=>({id:w.id,ks:hasKanji(w.w)?['e','w']:['e'],neu:true}));
-  return{q:shuffle([...rev,...neu]),rev:rev.length,neu:neu.length,left:fresh.length,held:backlog-rev.length};
+  const neu=fresh.slice(0,nNew).map(w=>({id:w.id,ks:['learn']}));
+  return{q:[...shuffle(rev),...neu],rev:rev.length,neu:neu.length,left:fresh.length,intro:introToday,held:backlog-rev.length};
 }
 function planSentences(words,cards,known,n,day){
   const K=new Set(known);
@@ -295,26 +299,35 @@ function strokes(ch){
   return kvg.get(ch);
 }
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
-function squares(w){
-  const cs=[...w.replace(/[〜~]/g,'')],s=cs.length<=3?104:cs.length===4?80:64;
+function squares(w,big){
+  const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?84:64;
   return`<div class="sq" style="--s:${s}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
 }
-function hydrate(){document.querySelectorAll('.sq button:not([data-on])').forEach(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,hasKanji(b.dataset.ch))})}
+async function hydrate(){
+  const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
+  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,hasKanji(b.dataset.ch));return!!d}));
+  const L=$('.learn');if(!L||!bs.length||!L.contains(bs[0]))return;
+  if(got.some(Boolean)&&!$('#dlg').open)play(L);
+  if(got.includes(false))$('#nostroke').hidden=false;
+}
 let anim=0;
 async function showStroke(ch){
   const d=await strokes(ch),D=$('#dlg');D.dataset.back=D.open?D.dataset.word||'':'';
   D.innerHTML=`<div class="dia"><div class="one">${d?svg(d,true):`<span class="ph" lang="ja">${esc(ch)}</span>`}</div>
    <p class="sub" style="text-align:center;margin:0 0 16px">${d?d.p.length+(d.p.length===1?' stroke':' strokes'):'Stroke order isn’t available for this one right now.'}</p>
    <div class="two"><button class="alt" data-a="play" ${d?'':'disabled'}>Play again</button><button class="big" data-a="close">Done</button></div></div>`;
-  if(!D.open)D.showModal();if(d)play();
+  if(!D.open)D.showModal();if(d)play(D);
 }
-async function play(){
-  const run=++anim,ps=[...document.querySelectorAll('.one .s')],tx=[...document.querySelectorAll('.one text')];
+async function play(root){
+  const run=++anim,ps=[...root.querySelectorAll('.s')];
+  document.querySelectorAll('.learn .s,.learn text').forEach(p=>p.removeAttribute('style'));
+  const num=new Map();root.querySelectorAll('svg').forEach(v=>{const t=[...v.querySelectorAll('text')];v.querySelectorAll('.s').forEach((p,i)=>num.set(p,t[i]))});
+  const tx=ps.map(p=>num.get(p)).filter(Boolean);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   ps.forEach(p=>{const l=p.getTotalLength();p.style.transition='none';p.style.strokeDasharray=l+1;p.style.strokeDashoffset=l+1;p.style.opacity=0});tx.forEach(t=>t.style.opacity=0);
   for(let i=0;i<ps.length;i++){
     const ms=Math.max(220,ps[i].getTotalLength()*7);ps[i].getBoundingClientRect();
-    ps[i].style.opacity=1;if(tx[i])tx[i].style.opacity=1;
+    ps[i].style.opacity=1;const t=num.get(ps[i]);if(t)t.style.opacity=1;
     ps[i].style.transition=`stroke-dashoffset ${ms}ms linear`;ps[i].style.strokeDashoffset=0;
     await new Promise(f=>setTimeout(f,ms+160));if(run!==anim)return;
   }
@@ -330,15 +343,15 @@ function draw(){
 }
 function today(){
   if(!deck||!deck.words.length)return`<div class="stack" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
-   <p class="sub">See the English, write the Japanese on paper, and mark yourself honestly. Connect WaniKani to load your burned vocabulary.</p>
+   <p class="sub">Learn the strokes, write each word on paper, then recall it from the English. Connect WaniKani to load your burned vocabulary.</p>
    <button class="big" data-a="go" data-v="settings">Connect WaniKani</button><button class="alt" data-a="sample">Try it with sample words</button></div>`;
   const p=plan(deck.words,cards,cfg,dayOf()),sn=planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()).length,n=p.q.length;
   const anySeen=Object.values(cards).some(c=>c.e&&c.e.h.length);
   return`${sample?'<div class="msg ok">Sample words. Nothing here is saved. <button data-a="unsample" style="text-decoration:underline">Leave sample</button></div>':''}
   <div class="stack"><div class="num">${n}</div>
-   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} to write today: ${p.rev} to review, ${p.neu} new`:'Done for today.'}</p>
-   <button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>
-   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first words'}</button></div>
+   <p class="sub" style="margin:8px 0 24px">${n?`${n===1?'word':'words'} today: ${p.neu} to learn, ${p.rev} to review`:'Done for today.'}</p>
+   ${n||!p.left||p.held?`<button class="big" data-a="start" ${n?'':'disabled'}>${n?'Start':'Nothing due'}</button>`:`<button class="big" data-a="more">Learn ${Math.min(5,p.left)} more</button>`}
+   <button class="alt" data-a="sentences" ${sn?'':'disabled'}>${sn?`Translate ${sn} ${sn===1?'sentence':'sentences'}`:anySeen?'No sentences left today':'Sentences open after your first review'}</button></div>
   <div class="rows">${p.held?`<div class="row"><span>Held for tomorrow by your daily limit</span><b>${p.held}</b></div>`:''}
    <div class="row"><span>Started</span><b>${deck.words.length-p.left} of ${deck.words.length}</b></div>
    ${['e','w','j'].map(k=>{const r=recent(k);return`<div class="row"><span>${SK[k]}<span class="sub"> last 30 days</span></span><b>${r==null?'–':r+'%'}</b></div>`}).join('')}
@@ -356,20 +369,29 @@ const english=w=>`<div><div class="en">${esc(w.m[0])}</div>${w.m.length>1?`<div 
 const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
 const audio=w=>w.au?`<button class="quiet" data-a="audio" data-id="${w.id}">Play audio</button>`:'';
 const LAB={e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Couldn’t'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t']};
-const marks=k=>`<div class="marks">${[2,1,0].map((g,i)=>`<button data-a="grade" data-g="${g}">${mark(g)}${LAB[k][i]}</button>`).join('')}</div>`;
+const QN={e:'The word',w:'The kanji'};
+const marks=(k,two)=>`<div class="${two?'g2':''}">${two?`<div class="sub">${QN[k]}</div>`:''}<div class="marks ${two?'row3':''}">${[2,1,0].map((g,i)=>`<button data-a="grade" data-k="${k}" data-g="${g}" ${two?`aria-pressed="${S.got[k]===g}"`:''}>${mark(g)}${(two?['Right','Partly','Missed']:LAB[k])[i]}</button>`).join('')}</div></div>`;
 
 function session(){
-  const it=S.q[S.pos],w=word(it.id),k=it.ks[S.step],shown=S.shown;
-  let task,body,foot=`<button class="big" data-a="show">${k==='w'?'Check my writing':'Show answer'}</button>`;
-  if(k==='e'){
-    const both=it.ks.includes('w');
-    task=shown?(both?'Did you know the word?':'Did you have it?'):both?'Write it in Japanese on paper':'Say it in Japanese';
-    body=english(w)+`<div class="sub">${esc(w.pos.join(', '))}</div>`;
-    if(!shown)body+=S.hint||twin(w)?`<div class="jp" aria-label="Shape of the word">${ja(shape(w))}</div>${S.hint?'':'<div class="sub">Another of your words means this too, so here’s its shape.</div>'}`:`<div><button class="quiet" data-a="hint" style="padding-left:0">Show the shape of the word</button></div>`;
-    else body+=both?`<div class="kana">${ja(w.r.join('、'))}</div>`:squares(w.w)+`<div class="kana">${ja(w.r.join('、'))}</div>`+example(w);
-  }else if(k==='w'){
-    task=shown?'Compare with your paper. Tap a character to watch it.':it.ks.length>1?'Now the kanji, if you haven’t written it yet':'Write the kanji on paper';
-    body=english(w)+`<div class="kana">${ja(w.r.join('、'))}</div>`+(shown?squares(w.w)+example(w):'');
+  const it=S.q[S.pos],w=word(it.id),k=it.ks[0],shown=S.shown,wr=it.ks.includes('w');
+  let task,body,foot=`<button class="big" data-a="show">${wr?'Check my writing':'Show answer'}</button>`;
+  if(k==='learn'){
+    task=hasKanji(w.w)?'New word. Watch the strokes, then copy it on paper a few times.':'New word. Copy it on paper a few times.';
+    body=`<div class="learn">${squares(w.w,true)}</div><div class="sub" id="nostroke" hidden>Some stroke order couldn’t load. Check your connection.</div><div><button class="quiet" data-a="replay" style="padding:0">Play strokes again</button></div>
+     <div class="kana">${ja(w.r.join('、'))}</div>${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`;
+    foot='<button class="big" data-a="learned">I’ve written it</button>';
+  }else if(k==='e'||k==='w'){
+    const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
+    task=shown?(wr?'Compare with your paper. Tap a character to watch it.':'Did you have it?'):k==='w'?'Write the kanji on paper':wr?'Write it in Japanese on paper':'Say it in Japanese';
+    body=english(w);
+    if(shown)body+=squares(w.w)+rd+example(w);
+    else if(k==='w')body+=rd;
+    else{
+      body+=`<div class="sub">${esc(w.pos.join(', '))}</div>`;
+      if(S.hint)body+=rd;
+      else if(twin(w))body+=`<div class="jp" aria-label="Shape of the word">${ja(shape(w))}</div><div class="sub">Another of your words means this too, so here’s its shape.</div>`;
+      if(!S.hint)body+=`<div><button class="quiet" data-a="hint" style="padding:0">Show the reading</button></div>`;
+    }
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
     body=`<div class="jp">${ja(w.w)}</div>`+(shown?`<div class="kana">${ja(w.r.join('、'))}</div>${english(w)}${example(w)}`:'');
@@ -379,43 +401,49 @@ function session(){
     body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}</div>`:'')+(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding-left:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
     if(S.tags){body+=`<div class="chips">${TAGS.map(t=>`<button data-a="tag" data-t="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join('')}</div>`;foot='<button class="big" data-a="tagdone">Next</button>'}
   }
-  if(shown&&!S.tags)foot=marks(k);
+  if(shown&&!S.tags)foot=it.ks.map(x=>marks(x,it.ks.length>1)).join('');
   return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
-  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}${shown&&k!=='s'?audio(w):''}</div><div class="foot">${foot}</div></div>`;
+  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}${(shown||k==='learn')&&k!=='s'?audio(w):''}</div><div class="foot">${foot}</div></div>`;
 }
 function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=s.indexOf(stem);return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(stem)+'</mark>'+esc(s.slice(i+stem.length))}
 function finish(){
   const t=S.tally,ks=Object.keys(t);
-  return`<div class="sess"><div class="mid"><div class="en">${ks.length?'Done.':'Stopped early.'}</div><div>${ks.map(k=>`<div class="row"><span>${SK[k]}</span><span>${[2,1,0].map(g=>`${mark(g).replace('class="m"','class="m" width="18"')} ${t[k][g]}`).join('&ensp; ')}</span></div>`).join('')}</div>
-   ${S.missed.length?`<div><div class="sub">Back tomorrow</div><div class="jp mids">${ja([...new Set(S.missed)].map(i=>word(i).w).join('　'))}</div></div>`:''}</div>
+  return`<div class="sess"><div class="mid"><div class="en">${'Done.'}</div><div>${ks.map(k=>`<div class="row"><span>${SK[k]}</span><span>${[2,1,0].map(g=>`${mark(g).replace('class="m"','class="m" width="18"')} ${t[k][g]}`).join('&ensp; ')}</span></div>`).join('')}</div>
+   ${S.learned.length?`<div><div class="sub">Learned today, first check tomorrow</div><div class="jp mids">${ja(S.learned.map(i=>word(i).w).join('　'))}</div></div>`:''}${S.missed.length?`<div><div class="sub">Back tomorrow</div><div class="jp mids">${ja([...new Set(S.missed)].map(i=>word(i).w).join('　'))}</div></div>`:''}</div>
    <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
 }
-function begin(items){if(!items.length)return;S={q:items,pos:0,step:0,shown:false,hint:false,tags:null,undo:[],tally:{},missed:[]};note='';scrollTo(0,0);draw();warm()}
+function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:false,hint:false,tags:null,undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm()}
 /* fetch the next few words' strokes ahead of time */
 function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(it.ks[0]!=='s'&&it.ks[0]!=='j')for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
-  const it=S.q[S.pos];
-  if(S.step<it.ks.length-1)S.step++;else{S.pos++;S.step=0}
-  S.shown=S.hint=false;S.tags=null;
+  S.pos++;S.got={};S.shown=S.hint=false;S.tags=null;
   if(S.pos>=S.q.length){S.done=true;backupAndDraw()}else warm();
   scrollTo(0,0);draw();
 }
-function doGrade(g){
-  const it=S.q[S.pos],k=it.ks[S.step],day=dayOf();
-  S.undo.push({id:it.id,card:structuredClone(cards[it.id]),pos:S.pos,step:S.step,len:S.q.length,tally:structuredClone(S.tally),missed:[...S.missed]});
-  if(it.again){if(g===0)S.q.push({...it,ks:[k]});return advance()}
-  const c=cards[it.id]||(cards[it.id]={});
-  if(c.n==null){c.n=day;c.j={i:0,due:day+14,t:Date.now(),h:[]}}
-  c[k]=grade(k,c[k],g,day);save();
-  (S.tally[k]=S.tally[k]||[0,0,0])[g]++;
-  if(g===0){S.missed.push(it.id);if(k!=='s')S.q.push({id:it.id,ks:[k],again:true})}
+function snapshot(){S.undo.push(structuredClone({id:S.q[S.pos].id,card:cards[S.q[S.pos].id],pos:S.pos,len:S.q.length,tally:S.tally,missed:S.missed,learned:S.learned}))}
+function learned(){
+  const id=S.q[S.pos].id,day=dayOf(),t=Date.now(),first={i:0,due:day+1,t,h:[]};snapshot();
+  cards[id]={...cards[id],n:day,e:{...first},j:{...first,due:day+14}};
+  if(hasKanji(word(id).w))cards[id].w={...first};
+  S.learned.push(id);save();advance();
+}
+function doGrade(g,k){
+  const it=S.q[S.pos],day=dayOf();
+  k=k||it.ks.find(x=>S.got[x]==null);S.got[k]=g;
+  if(it.ks.some(x=>S.got[x]==null))return draw();
+  snapshot();const miss=it.ks.filter(x=>S.got[x]===0);
+  if(it.again){if(miss.length)S.q.push({...it,ks:miss});return advance()}
+  const c=cards[it.id];
+  for(const x of it.ks){c[x]=grade(x,c[x],S.got[x],day);(S.tally[x]=S.tally[x]||[0,0,0])[S.got[x]]++}
+  save();
+  if(miss.length){S.missed.push(it.id);if(k!=='s')S.q.push({id:it.id,ks:miss,again:true})}
   if(k==='s'&&g<2){S.tags=new Set;return draw()}
   advance();
 }
 function undo(){
   const u=S.undo.pop();if(!u)return;
   if(u.card)cards[u.id]=u.card;else delete cards[u.id];save();
-  S.q.length=u.len;Object.assign(S,{pos:u.pos,step:u.step,shown:true,hint:false,tags:null,tally:u.tally,missed:u.missed});draw();
+  S.q.length=u.len;Object.assign(S,{pos:u.pos,got:{},shown:S.q[u.pos].ks[0]!=='learn',hint:false,tags:null,tally:u.tally,missed:u.missed,learned:u.learned});draw();
 }
 
 function wordRows(){
@@ -450,7 +478,7 @@ function settings(){
   <button class="alt" data-a="sync" ${busy?'disabled':''}>${deck&&!sample?'Update burned words':'Load burned words'}</button>
   ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
   <h2>Daily amount</h2>
-  ${n('perDay','New words','How many burned words to bring back each day',100)}${n('cap','Most words in a day','Reviews come first, then new words fill what’s left',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}
+  ${n('perDay','New words','How many burned words to relearn each day',100)}${n('cap','Most words in a day','Reviews come first, then new words fill what’s left',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}
   <h2>Backup to GitHub</h2>
   <label>Private repo<small>Written as owner/name</small><input autocapitalize="off" autocorrect="off" spellcheck="false" data-c="repo" value="${esc(cfg.repo)}" placeholder="yourname/embers-data"></label>
   <label>GitHub token<small>Fine-grained, for that repo only, with Contents: read and write. It stays on this device.</small><input type="password" autocomplete="off" data-c="gh" value="${esc(cfg.gh)}"></label>
@@ -478,13 +506,14 @@ const ACT={
   sample:()=>{real={deck,cards};deck=SAMPLE;cards={};sample=true;draw()},
   unsample:()=>{leaveSample();draw()},
   start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q),
+  more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,cap:1e4},dayOf()).q)},
   sentences:()=>begin(planSentences(deck.words,cards,deck.known,cfg.sent,dayOf())),
-  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g),undo,
+  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   tagdone:()=>{const s=cards[S.q[S.pos].id].s;s.k={...s.k};for(const t of S.tags)s.k[t]=(s.k[t]||0)+1;save();advance()},
   quit:()=>{S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
   audio:b=>{if(player)player.pause();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.textContent='Audio unavailable'})},
-  stroke:b=>showStroke(b.dataset.ch),play,close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
+  stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;draw()},
   sync:()=>{leaveSample();syncDeck()},
   backup:async()=>{if(!ghReady()){ghState='Fill in the repo and token first.';return draw()}leaveSample();ghState='Backing up…';draw();await backup();draw()},
@@ -502,7 +531,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(!S||S.done||$('#dlg').open||e.metaKey||e.ctrlKey||e.target.closest('button'))return;
-  if(e.key===' '&&!S.shown){e.preventDefault();ACT.show()}
+  if(e.key===' '&&!S.shown){e.preventDefault();S.q[S.pos].ks[0]==='learn'?learned():ACT.show()}
   else if(S.shown&&!S.tags&&'123'.includes(e.key))doGrade(3-e.key);
 });
 let shownDay=dayOf();
