@@ -50,7 +50,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .jp.mids{font-size:28px;line-height:1.6}
 .jp mark{background:none;color:inherit;border-bottom:3px solid var(--grid)}
 .kana{font-size:26px}
-.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.snd:active{background:var(--wash)}
+.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.mute .snd.in{display:none}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
 .foot{position:sticky;bottom:0;background:var(--bg);padding-top:10px}
@@ -327,7 +327,7 @@ const idb=new Promise((ok,no)=>{const r=indexedDB.open('embers',1);r.onupgradene
 const kv=async(mode,f)=>{const db=await idb;return new Promise((ok,no)=>{const tx=db.transaction('kv',mode),q=f(tx.objectStore('kv'));tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(tx.error)})};
 const get=k=>kv('readonly',s=>s.get(k)),put=(k,v)=>kv('readwrite',s=>s.put(v,k));
 
-const DEF={perDay:5,pause:50,sent:3,listen:3,voice:'',ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
+const DEF={perDay:5,pause:50,sent:3,listen:3,ak:'',wk:'',repo:'',gh:'',path:'embers-progress.json'};
 let cfg={...DEF},cards={},deck=null,view='today',S=null,note='',busy='',filter='all',q='',sample=false,real=null,dirty=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -354,7 +354,7 @@ async function wk(path){
 async function wkAll(path){const out=[];let p=path;while(p){const r=await wk(p);out.push(...r.data);p=r.pages&&r.pages.next_url?r.pages.next_url.split('/v2/')[1]:null}return out}
 async function subjects(ids){const out=[];for(let i=0;i<ids.length;i+=200)out.push(...await wkAll('subjects?ids='+ids.slice(i,i+200).join(',')));return out}
 async function syncDeck(){
-  if(!cfg.wk){view='settings';note='Add your WaniKani token first.';return draw()}
+  if(!cfg.wk){view='settings';visit('#/settings');note='Add your WaniKani token first.';return draw()}
   busy='Getting your burned words…';draw();
   try{
     const max=(await wk('user')).data.subscription.max_level_granted;
@@ -467,10 +467,61 @@ async function play(root){
   }
 }
 
+/* ---------- addresses ----------
+   #/today  #/words/<filter>?q=<search>&w=<word id>  #/settings
+   #/review  #/learn  #/translate  #/listen   a session, kept for this tab so a refresh resumes it */
+const SESS={review:()=>plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]!=='learn'),
+  learn:()=>plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]==='learn'),
+  translate:()=>planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()),
+  listen:()=>mute()?[]:planListening(deck.words,cards,deck.known,cfg.listen,dayOf())};
+const FILTERS=['all','started','weak','new'];
+const tab={get:k=>{try{return JSON.parse(sessionStorage.getItem('embers-'+k),(_,v)=>v&&v.$set?new Set(v.$set):v)}catch(e){return null}},
+  set:(k,v)=>{try{v==null?sessionStorage.removeItem('embers-'+k):sessionStorage.setItem('embers-'+k,JSON.stringify(v,(_,x)=>x instanceof Set?{$set:[...x]}:x))}catch(e){}}};
+function here(w){
+  if(view!=='words')return'#/'+view;
+  const p=new URLSearchParams();if(q)p.set('q',q);if(w)p.set('w',w);
+  return'#/words/'+filter+(p.size?'?'+p:'');
+}
+function visit(h,replace,state=null){
+  if(sample&&SESS[h.slice(2)])return;
+  if(h!==location.hash||replace)history[replace?'replaceState':'pushState'](state,'',h);
+}
+function keep(){if(!sample)tab.set('session',S?{at:Date.now(),h:location.hash,S}:null)}
+function leave(){hush();S=null;keep()}
+/* show whatever the address says. first: the page was just opened or refreshed */
+function route(first){
+  const[path,qs]=location.hash.replace(/^#\/?/,'').split('?'),[a,b]=path.split('/'),p=new URLSearchParams(qs||''),D=$('#dlg');
+  let wid=0;
+  if(SESS[a]&&deck&&deck.words.length){
+    const o=tab.get('session');
+    if(o&&o.S&&o.h===location.hash&&Date.now()-o.at<6*HOUR&&o.S.q.every(x=>word(x.id))){
+      S=o.S;draw();warm();
+      if(S.judge&&/^Checking/.test(S.judge.msg))judgeSentence();
+      return;
+    }
+    const items=first?SESS[a]():[];
+    if(items.length)return begin(items,a);
+  }
+  if(S)leave();
+  view=['today','words','settings'].includes(a)?a:'today';
+  if(view==='words'){filter=FILTERS.includes(b)?b:'all';q=p.get('q')||'';wid=+p.get('w')}
+  if(D.open&&!wid){D.dataset.word='';D.close()}
+  if(view==='today'&&location.hash!=='#/today')visit('#/today',true);
+  draw();
+  scrollTo(0,(tab.get('scroll')||{})[location.hash]||0);
+  if(wid&&deck&&word(wid))showWord(wid);
+}
+let scrolled=0;
+addEventListener('scroll',()=>{clearTimeout(scrolled);const h=location.hash,y=scrollY;scrolled=setTimeout(()=>tab.set('scroll',{...tab.get('scroll'),[h]:y}),150)},{passive:true});
+addEventListener('popstate',()=>{const was=!!S;route(false);if(was&&!S&&dirty)backupAndDraw()});
+history.scrollRestoration='manual';
+
 /* ---------- screens ---------- */
 function draw(){
+  showVoice();
   const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
-  if(S){A.innerHTML=S.done?finish():session();hydrate();return}
+  document.title=(S?{review:'Review',learn:'Learn',translate:'Translate',listen:'Listen'}[location.hash.slice(2)]||'Practice':view[0].toUpperCase()+view.slice(1))+', Embers';
+  if(S){A.innerHTML=S.done?finish():session();hydrate();keep();return}
   N.innerHTML='<span class="brand">Embers</span>'+[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
   const m=(saveErr?'<div class="msg" role="alert">This browser isn’t letting Embers save. Export your progress from Settings before closing.</div>':'')+(note?`<div class="msg" role="status">${esc(note)}</div>`:'')+(busy?`<div class="msg ok" role="status">${esc(busy)}</div>`:'');
   A.innerHTML=m+(view==='today'?today():view==='words'?words():settings());
@@ -486,7 +537,7 @@ function today(){
   const A=[['start',p.rev,`Review ${p.rev} ${p.rev===1?'word':'words'}`,p.next?'Next '+when(p.next):'English to Japanese','Review',p.next?'Next '+when(p.next):'Learn some words first'],
     [p.neu?'learn':'more',nl,`Learn ${nl} ${p.neu?nl===1?'word':'words':'more'}`,p.paused?'Paused while reviews are high':p.neu?'First review in three hours':'Today’s new words are done','Learn','Every word is started'],
     ['sentences',sn,`Translate ${sn}`,'English to Japanese','Translate',seen?'Done for today':'Opens after your first review'],
-    ['listen',ln,`Listen to ${ln}`,'Type what you hear','Listen',heard?'Done for today':'Opens once words have had a day off']];
+    ['listen',mute()?0:ln,`Listen to ${ln}`,'Type what you hear','Listen',mute()?'Needs Chrome on a computer':heard?'Done for today':'Opens once words have had a day off']];
   const first=A.findIndex(a=>a[1]&&a[0]!=='more');
   const acts=A.map(([a,n,t,d,t0,d0],i)=>`<button class="act ${i===first?'go':''}" data-a="${a}" ${n?'':'disabled'}><b>${n?t:t0}</b><span>${n?d:d0}</span></button>`).join('');
   /* desktop: one column per hour for a day. phone: only the hours that hold something */
@@ -569,7 +620,7 @@ function session(){
     const s=w.ss[it.ix];
     task=shown?'Did you understand it?':'Listen, then type what it means in English';
     body=shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div><div class="en long">${esc(s[1])}</div>${said('en')}${verdict()}<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>${S.got.l<2?chips(LTAGS,'What did you miss?'):''}`
-      :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check that your sound is on, then press the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
+      :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check your sound and connection, then press the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
@@ -589,7 +640,7 @@ function finish(){
    <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
 }
 const BLANK=()=>({ans:'',judge:null,warn:'',tags:new Set,touched:false});
-function begin(items){if(!items.length)return;S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
+function begin(items,name){if(!items.length)return;visit('#/'+name);S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
 /* fetch the next few words' strokes ahead of time */
 function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(!'slj'.includes(it.ks[0]))for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
@@ -702,6 +753,7 @@ function showWord(id){
   D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
   ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
+  if(!S&&view==='words')visit(here(id),false,{word:1});
   if(!D.open)D.showModal();D.scrollTop=0;hydrate();
 }
 function settings(){
@@ -712,9 +764,6 @@ function settings(){
   ${deck&&!sample?`<p class="help">${deck.words.length} words, updated ${new Date(deck.at).toLocaleDateString()}</p>`:''}
   <h2>Daily amount</h2>
   ${n('perDay','New words','How many burned words to relearn each day',100)}${n('pause','Pause new words at','No new words on days with this many reviews. Reviews are never held back.',500)}${n('sent','Sentences','English to Japanese, easiest kanji first',50)}${n('listen','Listening','Sentences to hear each day',50)}
-  ${(L=>L.length?`<h2>Sentence voice</h2>
-  <label>Japanese voice<small>These come from this device and browser, best guess first. Each device keeps its own choice.</small><select data-c="voice">${L.map(v=>`<option value="${esc(v.voiceURI)}" ${v===voice()?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
-  <button class="alt" data-a="say" data-t="今日は天気がいいので、友達と公園に行きます。">Hear it</button>`:'')('speechSynthesis'in window?voices():[])}
   <h2>Sentence checking</h2>
   <label>Claude API key<small>Lets Claude judge your translations. Without it, only an exact match is marked for you. It stays on this device.</small><input type="password" autocomplete="off" data-c="ak" value="${esc(cfg.ak)}"></label>
   <h2>Backup to GitHub</h2>
@@ -740,13 +789,13 @@ function leaveSample(){if(!sample)return;({deck,cards}=real);sample=false;real=n
 /* ---------- events ---------- */
 let player=null;
 const hush=()=>{if(player)player.pause();if('speechSynthesis'in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()};
-/* sentences use the device's own Japanese voice */
-const voices=()=>speechSynthesis.getVoices().filter(v=>/^ja([-_]|$)/i.test(v.lang)).sort((a,b)=>fine(b)-fine(a));
-/* Apple lists robotic novelty voices under every language, so those go last */
-const fine=v=>{const n=v.name+' '+v.voiceURI;
-  return/eloquence|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i.test(n)?0:/natural|premium|siri/i.test(n)?5:/enhanced/i.test(n)?4:/google/i.test(n)?3:/compact/i.test(n)?1:2};
-const voice=()=>{const L=voices();return L.find(v=>v.voiceURI===cfg.voice)||L[0]};
-if('speechSynthesis'in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',()=>{if(!S&&view==='settings'&&document.activeElement===document.body)draw()});
+/* sentences use Google's Japanese voice, which comes with Chrome on a computer. No other voice is good enough to learn from */
+const heardVoices=()=>'speechSynthesis'in window?speechSynthesis.getVoices():[];
+const voice=()=>heardVoices().find(v=>/^ja([-_]|$)/i.test(v.lang)&&/google/i.test(v.name));
+/* browsers load their voices late, so an empty list means not known yet */
+const mute=()=>!('speechSynthesis'in window)||heardVoices().length>0&&!voice();
+const showVoice=()=>document.body.classList.toggle('mute',mute());
+if('speechSynthesis'in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',()=>{showVoice();if(!S&&view==='today')draw()});
 if('speechSynthesis'in window)speechSynthesis.getVoices();
 function hear(rate){const it=S.q[S.pos];speak(word(it.id).ss[it.ix][0],null,rate)}
 /* a browser may refuse sound that no tap asked for, and the speaker button still works then */
@@ -758,44 +807,46 @@ function autoplay(){
 function speak(t,b,rate=.9){
   hush();const u=new SpeechSynthesisUtterance(t),v=voice();
   u.lang='ja-JP';u.rate=rate;if(v)u.voice=v;
-  const fail=()=>{if(!b){const x=$('#novoice');if(x)x.hidden=false;return}if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> No Japanese voice on this device</span>'};
-  if(!v&&speechSynthesis.getVoices().length)return fail();
+  const fail=()=>{if(!b){const x=$('#novoice');if(x)x.hidden=false;return}if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> Couldn’t play. Check your connection.</span>'};
+  if(mute())return fail();
   u.onerror=e=>{if(!/interrupted|canceled/.test(e.error))fail()};
   speak.u=u;speechSynthesis.speak(u); // kept so it isn't collected mid-sentence
 }
 const ACT={
-  go:b=>{view=b.dataset.v;note='';scrollTo(0,0);draw()},
+  go:b=>{view=b.dataset.v;note='';visit(here());scrollTo(0,0);draw()},
   sample:()=>{real={deck,cards};deck=SAMPLE;cards={};sample=true;draw()},
   unsample:()=>{leaveSample();draw()},
-  start:()=>begin(plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]!=='learn')),
-  learn:()=>begin(plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]==='learn')),
-  more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q.filter(x=>x.ks[0]==='learn'))},
-  listen:()=>{const v='speechSynthesis'in window&&speechSynthesis.getVoices();
-    if(!v||v.length&&!voices().length){note='This device has no Japanese voice, so listening can’t play here.';scrollTo(0,0);return draw()}
-    begin(planListening(deck.words,cards,deck.known,cfg.listen,dayOf()))},
+  start:()=>begin(SESS.review(),'review'),
+  learn:()=>begin(SESS.learn(),'learn'),
+  more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q.filter(x=>x.ks[0]==='learn'),'learn')},
+  listen:()=>{if(mute())return draw();
+    begin(SESS.listen(),'listen')},
   play1:()=>hear(1),slow:()=>hear(.65),
-  sentences:()=>begin(planSentences(deck.words,cards,deck.known,cfg.sent,dayOf())),
+  sentences:()=>begin(SESS.translate(),'translate'),
   show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
-  quit:()=>{hush();S=null;draw();if(dirty)backupAndDraw()},home:()=>{S=null;draw()},
+  quit:()=>{leave();view='today';visit('#/today',true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
   say:b=>speak(b.dataset.t,b),
   audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
   stroke:b=>showStroke(b.dataset.ch),play:()=>play($('#dlg')),replay:()=>play($('.learn')),close:()=>{const D=$('#dlg');anim++;if(D.dataset.back)showWord(+D.dataset.back);else D.close()},
-  word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;draw()},
+  word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
   sync:()=>{leaveSample();syncDeck()},
   backup:async()=>{if(!ghReady()){ghState='Fill in the repo and token first.';return draw()}leaveSample();ghState='Backing up…';draw();await backup();draw()},
   export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'embers',v:1,cards:sample?real.cards:cards})],{type:'application/json'}));a.download='embers-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},
   import:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{leaveSample();try{const c=validCards(JSON.parse(await i.files[0].text()).cards);if(!c)throw 0;cards=merge(cards,c);await save();note='Progress imported.'}catch(e){note='That file isn’t an Embers export.'}scrollTo(0,0);draw()};i.click()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b)});
-$('#dlg').addEventListener('close',()=>{anim++;$('#dlg').dataset.word=''});
-document.addEventListener('input',e=>{if(e.target.id==='ans'&&S)S.ans=e.target.value;if(e.target.id==='wordfind'){q=e.target.value;$('#wl').innerHTML=wordRows()}});
+$('#dlg').addEventListener('close',()=>{
+  anim++;$('#dlg').dataset.word='';hush();
+  if(/[?&]w=/.test(location.hash)){if(history.state&&history.state.word)history.back();else visit(here(),true)}
+});
+document.addEventListener('input',e=>{if(e.target.id==='ans'&&S){S.ans=e.target.value;keep()}if(e.target.id==='wordfind'){q=e.target.value;visit(here(),true);$('#wl').innerHTML=wordRows()}});
 document.addEventListener('change',e=>{
   const k=e.target.dataset.c;if(!k)return;let v=e.target.value.trim();
   if(typeof DEF[k]==='number'){v=Math.round(+v);if(!Number.isFinite(v)||e.target.value==='')v=DEF[k];v=Math.max(0,Math.min(+e.target.max,v));e.target.value=v}
   if(k==='repo')e.target.value=v=v.replace(/^https?:\/\/github\.com\//,'').replace(/(\.git)?\/*$/,'');
-  cfg[k]=v;if(k==='voice')hush();put('cfg',cfg).catch(()=>{saveErr=true;draw()});
+  cfg[k]=v;put('cfg',cfg).catch(()=>{saveErr=true;draw()});
 });
 document.addEventListener('keydown',e=>{
   if(!S||S.done||$('#dlg').open||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229||e.target.closest('button'))return;
@@ -812,7 +863,7 @@ let pulled=Date.now();
 const tick=()=>{if(!S&&view==='today')draw()};setInterval(tick,6e4);
 (async()=>{
   try{cfg={...DEF,...await get('cfg')};cards=validCards(await get('cards')||{})||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
-  draw();
+  route(true);
   if(ghReady())await backupAndDraw();
   if(cfg.wk&&deck&&Date.now()-deck.at>864e5&&!S){await syncDeck()}
 })();
