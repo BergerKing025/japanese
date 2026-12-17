@@ -1,0 +1,3 @@
+- `words.txt` is a shortened copy of JMdict, the property of the Electronic Dictionary Research and Development Group (https://www.edrdg.org/), used under the Group's licence, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). It was made from jmdict-simplified 3.6.2 (https://github.com/scriptin/jmdict-simplified) by dropping rare entries and shortening definitions, and is shared under the same licence.
+- `kuromoji.js` and `dict/` are from kuromoji.js (https://github.com/takuyaa/kuromoji.js), Apache License 2.0. `dict/` is built from IPADIC; see `kuromoji-NOTICE.md`.
+- The grammar notes in `lex.js` were written for this app.

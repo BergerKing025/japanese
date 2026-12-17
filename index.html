@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; media-src https://*.wanikani.com; connect-src https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; media-src https://*.wanikani.com; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f4f7fe">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -88,6 +88,14 @@ dialog::backdrop{background:#14235a66}
  background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat #fff}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hist{display:flex;flex-wrap:wrap;gap:3px}.hist .m{width:20px;height:20px}
+/* sentence parts and their notes */
+.tk{border-radius:4px;cursor:help}.tk:hover,.tk.on{background:var(--wash);box-shadow:0 0 0 2px var(--wash)}.dia .tk:hover,.dia .tk.on{background:#cfdcfa;box-shadow:0 0 0 2px #cfdcfa}
+.tk.tgt{border-bottom:3px solid var(--grid)}
+#tip{position:fixed;inset:auto;margin:0;border:0;padding:13px 16px;width:max-content;max-width:min(340px,calc(100vw - 24px));border-radius:12px;background:var(--ink);color:#fff;font-size:15px;line-height:1.4;pointer-events:none;box-shadow:0 10px 30px #14235a4d}
+#tip .w{font-size:20px;line-height:1.35}#tip .w span+span{font-size:15px;margin-left:9px;color:#c9d6f8}
+#tip p{margin:3px 0 0}#tip .also{color:#c9d6f8;font-size:14px}
+#tip .gr{margin-top:9px;padding-top:9px;border-top:1px solid #ffffff33;display:grid;grid-template-columns:auto 1fr;gap:5px 11px}#tip .gr:first-child{margin:0;padding:0;border:0}
+#tip .gr b{font-weight:500;color:#ffc78f;white-space:nowrap}
 /* forms */
 label{display:block;font-size:15px;font-weight:550}
 label small,.help{display:block;font-weight:400;color:var(--soft);font-size:14px}
@@ -154,6 +162,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 <main id="app"></main>
 <nav id="nav"></nav>
 <dialog id="dlg"></dialog>
+<div id="tip" popover="manual" role="tooltip"></div>
 <script>
 "use strict";
 /* ---------- scheduling ----------
@@ -438,6 +447,7 @@ function squares(w,big){
   return`<div class="sq" style="--s:${s}px;--d:${d}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
 }
 async function hydrate(){
+  tip(null);helpSentences();
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
   const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,hasKanji(b.dataset.ch));return!!d}));
   const L=$('.learn');if(!L||!bs.length||!L.contains(bs[0]))return;
@@ -465,6 +475,63 @@ async function play(root){
     ps[i].style.transition=`stroke-dashoffset ${ms}ms linear`;ps[i].style.strokeDashoffset=0;
     await new Promise(f=>setTimeout(f,ms+160));if(run!==anim)return;
   }
+}
+
+/* ---------- sentence help ----------
+   lex/ holds the word splitter, dictionary and grammar notes. Results are kept, so each sentence is worked out once */
+const LEXV='lex1:',lexed=new Map();let lexW=null,lexN=0;const lexQ=new Map();
+function lexAsk(t){
+  if(!lexW){
+    lexW=new Worker('lex/worker.js');
+    lexW.onmessage=({data})=>{const f=lexQ.get(data.id);lexQ.delete(data.id);if(f)f(data.r)};
+    lexW.onerror=()=>{for(const f of lexQ.values())f(null);lexQ.clear();lexW=null};
+  }
+  return new Promise(ok=>{lexQ.set(++lexN,ok);lexW.postMessage({id:lexN,s:t})});
+}
+async function lexOf(t){
+  if(lexed.has(t))return lexed.get(t);
+  let a=await get(LEXV+t).catch(()=>null);
+  if(!a){a=await lexAsk(t);if(a)put(LEXV+t,a).catch(()=>{})}
+  if(a)lexed.set(t,a);
+  return a;
+}
+function stemAt(t,w){const st=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=t.indexOf(st);return i<0?null:[i,i+st.length]}
+function parts(t,w,a){
+  const m=w?stemAt(t,w):null;let at=0;
+  return a.map((p,i)=>{const b=at;at+=p.s.length;const hit=m&&b<m[1]&&at>m[0];
+    return p.e||p.g?`<span class="tk${hit?' tgt':''}" data-i="${i}" tabindex="0">${esc(p.s)}</span>`:esc(p.s)}).join('');
+}
+/* a sentence: plain at first, then with each part ready to point at */
+const jaSent=(t,w='')=>{const a=lexed.get(t);return`<span class="js" lang="ja" data-t="${esc(t)}" data-w="${esc(w)}" ${a?'data-on="1"':''}>${a?parts(t,w,a):w?hl(t,w):esc(t)}</span>`};
+function helpSentences(){
+  document.querySelectorAll('.js:not([data-on])').forEach(async el=>{
+    el.dataset.on=1;const a=await lexOf(el.dataset.t);if(a&&el.isConnected)el.innerHTML=parts(el.dataset.t,el.dataset.w,a);
+  });
+}
+let tipOn=null;
+function tip(el){
+  const T=$('#tip');if(el===tipOn)return;
+  if(tipOn)tipOn.classList.remove('on');tipOn=el;
+  if(T.matches(':popover-open'))T.hidePopover();
+  if(!el)return;
+  const a=lexed.get(el.closest('.js').dataset.t),p=a&&a[el.dataset.i];if(!p)return;
+  el.classList.add('on');
+  T.innerHTML=(p.e?`<div><div class="w">${ja(p.e.w)}${p.e.r?ja(p.e.r):''}</div>${p.e.m.map(x=>`<p>${esc(x)}</p>`).join('')}${p.e.alt?`<p class="also">Can also be read ${ja(p.e.alt[0])}: ${esc(p.e.alt[1])}</p>`:''}</div>`:'')
+    +(p.g?`<div class="gr">${p.g.map(([x,y])=>`<b lang="ja">${esc(x)}</b><span>${esc(y)}</span>`).join('')}</div>`:'');
+  T.showPopover();
+  const b=[...el.getClientRects()][0]||el.getBoundingClientRect(),w=T.offsetWidth,h=T.offsetHeight;
+  T.style.left=Math.max(12,Math.min(innerWidth-w-12,b.left))+'px';
+  T.style.top=(b.top-h-9>8?b.top-h-9:Math.min(innerHeight-h-8,b.bottom+9))+'px';
+}
+if('popover'in HTMLElement.prototype){
+  const tk=e=>e.target.closest&&e.target.closest('.tk');
+  document.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')tip(tk(e))});
+  document.addEventListener('focusin',e=>{const t=tk(e);if(t&&t.matches(':focus-visible'))tip(t)});
+  document.addEventListener('focusout',e=>{if(tk(e))tip(null)});
+  /* touch: tap a part to open its note, tap anywhere to close it */
+  document.addEventListener('click',e=>{const t=tk(e);if(t){if(e.pointerType!=='mouse')tip(t===tipOn?null:t);t.blur&&e.detail&&t.blur()}else if(e.pointerType!=='mouse')tip(null)});
+  addEventListener('scroll',()=>tip(null),{passive:true,capture:true});
+  addEventListener('keydown',e=>{if(e.key==='Escape')tip(null)});
 }
 
 /* ---------- addresses ----------
@@ -573,7 +640,7 @@ function shape(w){
 }
 const twin=w=>deck.words.some(x=>x.id!==w.id&&x.m[0].toLowerCase()===w.m[0].toLowerCase());
 const english=w=>`<div><div class="en">${esc(w.m[0])}</div>${w.m.length>1?`<div class="sub" style="font-size:18px;margin-top:4px">${esc(w.m.slice(1).join(', '))}</div>`:''}</div>`;
-const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${esc(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
+const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];return s?`<div class="eg"><p lang="ja">${jaSent(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`:''};
 const SPK='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>';
 const say=t=>'speechSynthesis'in window?`<button class="snd in" data-a="say" data-t="${esc(t)}" aria-label="Play sentence">${SPK}</button>`:'';
 const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio">${SPK}</button>`:'';
@@ -619,12 +686,12 @@ function session(){
   }else if(k==='l'){
     const s=w.ss[it.ix];
     task=shown?'Did you understand it?':'Listen, then type what it means in English';
-    body=shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div><div class="en long">${esc(s[1])}</div>${said('en')}${verdict()}<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>${S.got.l<2?chips(LTAGS,'What did you miss?'):''}`
+    body=shown?`<div class="jp mids" lang="ja">${jaSent(s[0],w.w)}${say(s[0])}</div><div class="en long">${esc(s[1])}</div>${said('en')}${verdict()}<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>${S.got.l<2?chips(LTAGS,'What did you miss?'):''}`
       :`<div class="hear"><button data-a="play1" aria-label="Play sentence">${SPK}</button><button class="alt" data-a="slow">Play slower</button></div><div class="sub" id="novoice" role="status" hidden>It didn’t play. Check your sound and connection, then press the speaker.</div>${warn}<textarea class="ans" id="ans" rows="2" aria-label="What it means in English" style="font-family:inherit;font-size:18px">${esc(S.ans)}</textarea>`;
   }else{
     const s=w.ss[it.ix];
     task=shown?'One good translation. Yours can differ and still be right.':'Translate into Japanese';
-    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${hl(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
+    body=`<div class="en long">${esc(s[1])}</div>`+(shown?`<div class="jp mids" lang="ja">${jaSent(s[0],w.w)}${say(s[0])}</div>`+said()+verdict():warn+`<textarea class="ans" id="ans" lang="ja" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your translation">${esc(S.ans)}</textarea>`)
      +(!shown&&!S.hint?`<div><button class="quiet" data-a="hint" style="padding:0">Show the burned word</button></div>`:`<div class="sub">${ja(w.w)} ${ja(w.r[0])} ${esc(w.m[0])}</div>`);
     if(shown&&S.got.s<2)body+=chips(TAGS,'What went wrong?');
   }
@@ -752,7 +819,7 @@ function showWord(id){
   const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;D.dataset.back='';
   D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
-  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${esc(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
+  ${w.ss.map(s=>`<div class="eg"><p lang="ja">${jaSent(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
   if(!S&&view==='words')visit(here(id),false,{word:1});
   if(!D.open)D.showModal();D.scrollTop=0;hydrate();
 }
@@ -773,7 +840,7 @@ function settings(){
   <button class="alt" data-a="backup">Back up now</button>${ghState?`<p class="help" role="status">${esc(ghState)}</p>`:''}
   <h2>Copy of your progress</h2>
   <div class="two"><button class="alt" data-a="export">Export</button><button class="alt" data-a="import">Import</button></div>
-  <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. The typeface is Schibsted Grotesk, under the SIL Open Font License. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
+  <p class="help" style="margin-top:36px">Embers is an unofficial app and isn’t made by WaniKani. The typeface is Schibsted Grotesk, under the SIL Open Font License. Word definitions in sentences come from <a href="https://www.edrdg.org/" style="color:inherit">JMdict</a>, the property of the Electronic Dictionary Research and Development Group, used under its <a href="https://www.edrdg.org/edrdg/licence.html" style="color:inherit">licence</a>. Sentences are split with kuromoji.js and IPADIC. Stroke order comes from <a href="https://kanjivg.tagaini.net" style="color:inherit">KanjiVG</a> by Ulrich Apel, used under CC BY-SA 3.0.</p></div>`;
 }
 
 /* ---------- sample ---------- */
@@ -837,7 +904,11 @@ const ACT={
   import:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{leaveSample();try{const c=validCards(JSON.parse(await i.files[0].text()).cards);if(!c)throw 0;cards=merge(cards,c);await save();note='Progress imported.'}catch(e){note='That file isn’t an Embers export.'}scrollTo(0,0);draw()};i.click()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b)});
+let downOut=false;
+$('#dlg').addEventListener('pointerdown',e=>{downOut=e.target===e.currentTarget});
+$('#dlg').addEventListener('click',e=>{if(downOut&&e.target===e.currentTarget)e.currentTarget.close()});
 $('#dlg').addEventListener('close',()=>{
+  tip(null);
   anim++;$('#dlg').dataset.word='';hush();
   if(/[?&]w=/.test(location.hash)){if(history.state&&history.state.word)history.back();else visit(here(),true)}
 });
