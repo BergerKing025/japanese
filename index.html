@@ -183,16 +183,18 @@ const HOUR=36e5,GAP=[0,3,8,23,47,167,335,719,2879].map(h=>h*HOUR);
 const START={e:1,w:1,j:6,s:4,l:4};
 const dayOf=(ms=Date.now())=>Math.floor((ms-new Date(ms).getTimezoneOffset()*6e4)/864e5);
 const step=(i,g)=>g===2?Math.min(8,i+1):g===1?i:Math.max(1,i-(i>=5?2:1));
-const seed=(k,t)=>({i:START[k],at:t+GAP[START[k]],t,h:[]});
+/* like WaniKani, a review opens at the start of its hour: due at 12:52 becomes 12:00 */
+const onHour=t=>Math.floor(t/HOUR)*HOUR;
+const seed=(k,t)=>({i:START[k],at:onHour(t+GAP[START[k]]),t,h:[]});
 function grade(k,tr,g,day,now=Date.now()){
-  const i=step(tr?tr.i:START[k],g),n={i,at:now+GAP[i],t:now,h:[...(tr?tr.h:[]),[day,g]].slice(-20)};
+  const i=step(tr?tr.i:START[k],g),n={i,at:onHour(now+GAP[i]),t:now,h:[...(tr?tr.h:[]),[day,g]].slice(-20)};
   if(tr&&tr.k)n.k=tr.k;
   return n;
 }
 /* tracks saved before the WaniKani schedule have a due day and no due time */
 function upgrade(k,t){
-  if(Number.isFinite(t.at))return t;
-  const i=t.h.reduce((i,[,g])=>step(i,g),START[k]),n={i,at:t.t+GAP[i],t:t.t,h:t.h};
+  if(Number.isFinite(t.at))return t.at%HOUR?{...t,at:onHour(t.at)}:t;
+  const i=t.h.reduce((i,[,g])=>step(i,g),START[k]),n={i,at:onHour(t.t+GAP[i]),t:t.t,h:t.h};
   if(t.k)n.k=t.k;return n;
 }
 const hasKanji=w=>/[\p{Script=Han}]/u.test(w);
