@@ -85,6 +85,7 @@ input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 .sq .ph,.dia .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.72);line-height:1}
 svg .s{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 svg .g{opacity:.13}
+svg .dir{fill:none;stroke:var(--shu);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}svg .dir circle{fill:var(--shu);stroke:none}
 svg text{font-size:8.5px;fill:var(--shu);font-family:system-ui,sans-serif;font-weight:600}
 dialog{border:0;padding:0;border-radius:18px;width:min(92vw,420px);max-height:86dvh;color:inherit;box-shadow:0 20px 60px #14235a40}
 dialog::backdrop{background:#14235a66}
@@ -471,6 +472,16 @@ function strokes(ch){
   })().catch(()=>{kvg.delete(ch);return null}));
   return kvg.get(ch);
 }
+/* a dot where each stroke starts: it is drawn away from the dot */
+function arrows(v){
+  if(v.querySelector('.dir'))return;
+  const ns='http://www.w3.org/2000/svg';
+  for(const p of v.querySelectorAll('.s')){
+    const g=document.createElementNS(ns,'g');g.setAttribute('class','dir');
+    const o=p.getPointAtLength(0),c=document.createElementNS(ns,'circle');c.setAttribute('cx',o.x);c.setAttribute('cy',o.y);c.setAttribute('r',3);g.append(c);
+    p.after(g);
+  }
+}
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
 function squares(w,big){
   const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
@@ -480,7 +491,7 @@ function squares(w,big){
 async function hydrate(){
   tip(null);helpSentences();
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
-  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,true);return!!d}));
+  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected){b.innerHTML=svg(d,true);arrows(b.querySelector('svg'))}return!!d}));
   const L=$('.learn');if(!L||!bs.length||!L.contains(bs[0]))return;
   if(got.some(Boolean)&&!$('#dlg').open)play(L);
   if(got.includes(false))$('#nostroke').hidden=false;
@@ -488,14 +499,14 @@ async function hydrate(){
 let anim=0;
 async function play(root){
   const run=++anim,ps=[...root.querySelectorAll('.s')];
-  document.querySelectorAll('.sq .s,.sq text').forEach(p=>p.removeAttribute('style'));
-  const num=new Map();root.querySelectorAll('svg').forEach(v=>{const t=[...v.querySelectorAll('text')];v.querySelectorAll('.s').forEach((p,i)=>num.set(p,t[i]))});
-  const tx=ps.map(p=>num.get(p)).filter(Boolean);
+  document.querySelectorAll('.sq .s,.sq text,.sq .dir').forEach(p=>p.removeAttribute('style'));
+  const num=new Map(),dir=new Map();root.querySelectorAll('svg').forEach(v=>{const t=[...v.querySelectorAll('text')];v.querySelectorAll('.s').forEach((p,i)=>{num.set(p,t[i]);const g=p.nextElementSibling;if(g&&g.classList.contains('dir'))dir.set(p,g)})});
+  const tx=[...ps.map(p=>num.get(p)),...ps.map(p=>dir.get(p))].filter(Boolean);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   ps.forEach(p=>{const l=p.getTotalLength();p.style.transition='none';p.style.strokeDasharray=l+1;p.style.strokeDashoffset=l+1;p.style.opacity=0});tx.forEach(t=>t.style.opacity=0);
   for(let i=0;i<ps.length;i++){
     const ms=Math.max(220,ps[i].getTotalLength()*7);ps[i].getBoundingClientRect();
-    ps[i].style.opacity=1;const t=num.get(ps[i]);if(t)t.style.opacity=1;
+    ps[i].style.opacity=1;const t=num.get(ps[i]);if(t)t.style.opacity=1;const dg=dir.get(ps[i]);if(dg)setTimeout(()=>{if(run===anim)dg.style.opacity=1},ms);
     ps[i].style.transition=`stroke-dashoffset ${ms}ms linear`;ps[i].style.strokeDashoffset=0;
     await new Promise(f=>setTimeout(f,ms+160));if(run!==anim)return;
   }
