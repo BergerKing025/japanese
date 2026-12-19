@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; media-src https://*.wanikani.com; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; font-src 'self'; media-src https://*.wanikani.com; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f4f7fe">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Embers">
 <title>Embers</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--ink:#14235a;--soft:#42558a;--grid:#9db4ec;--line:#cfdbf5;--wash:#dfe8fc;--bg:#f4f7fe;--go:#1c3691;--brick:#2b4bb3;--now:#ff8a1f;--shu:#b34700;--shu-wash:#ffeddd;
   --ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif;color-scheme:light}
@@ -140,7 +143,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
  #app{max-width:1200px;padding:100px 40px 56px}
  nav{top:0;bottom:auto;border:0;justify-content:flex-start;gap:28px;padding:18px max(40px,calc((100vw - 1120px)/2)) 14px;align-items:center}
  nav button{flex:none;font-size:16px;padding:10px 0}nav button[aria-current=page]{box-shadow:none;font-weight:750}
- .brand{display:block;margin-right:auto;font-size:20px;font-weight:800}
+ .brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:20px;font-weight:800}
  #today{gap:32px}#today h1{font-size:48px}
  .acts{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
  .act{flex-direction:column;align-items:flex-start;min-height:108px;padding:18px 20px;font-size:15px}.act span{text-align:left}.act b,.act.go b{font-size:21px}
@@ -659,7 +662,7 @@ function draw(){
   const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
   document.title=(S?{review:'Review',learn:'Learn',translate:'Translate',listen:'Listen'}[location.hash.slice(2)]||'Practice':view[0].toUpperCase()+view.slice(1))+', Embers';
   if(S){A.innerHTML=S.done?finish():session();hydrate();keep();return}
-  N.innerHTML='<span class="brand">Embers</span>'+[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
+  N.innerHTML='<span class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">Embers</span>'+[['today','Today'],['words','Words'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
   const m=(saveErr?'<div class="msg" role="alert">This browser isn’t letting Embers save. Export your progress from Settings before closing.</div>':'')+(note?`<div class="msg" role="status">${esc(note)}</div>`:'')+(busy?`<div class="msg ok" role="status">${esc(busy)}</div>`:'');
   A.innerHTML=m+(view==='today'?today():view==='words'?words():settings());
 }
