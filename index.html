@@ -480,7 +480,7 @@ function squares(w,big){
 async function hydrate(){
   tip(null);helpSentences();
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
-  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,hasKanji(b.dataset.ch));return!!d}));
+  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected)b.innerHTML=svg(d,true);return!!d}));
   const L=$('.learn');if(!L||!bs.length||!L.contains(bs[0]))return;
   if(got.some(Boolean)&&!$('#dlg').open)play(L);
   if(got.includes(false))$('#nostroke').hidden=false;
@@ -721,7 +721,7 @@ function session(){
   let task,body,foot=typed(it)?'<button class="big" data-a="check">Check</button><button class="quiet" data-a="giveup">I don’t know</button>':`<button class="big" data-a="show">${wr?'Check my writing':'Show answer'}</button>`;
   const warn=S.warn?`<div class="judge" role="alert">${esc(S.warn)}</div>`:'';
   if(k==='learn'){
-    task=hasKanji(w.w)?'New word. Watch the strokes, then copy it on paper a few times.':'New word. Copy it on paper a few times.';
+    task='New word. Watch the strokes, then copy it on paper a few times.';
     body=pair(`<div class="learn">${squares(w.w,true)}</div><div class="sub" id="nostroke" hidden>Some stroke order couldn’t load. Check your connection.</div><div><button class="quiet" data-a="replay" style="padding:0">Play strokes again</button></div>`,
      `${reading(w)}${english(w)}<div class="sub">${esc(w.pos.join(', '))}</div>${example(w)}`);
     foot='<button class="big" data-a="learned">I’ve written it</button>';
