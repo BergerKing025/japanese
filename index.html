@@ -78,6 +78,12 @@ input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 .chips button{border:1px solid var(--grid);border-radius:99px;padding:9px 15px;font-size:15px}
 .chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 /* manuscript squares */
+.strip{margin-top:14px}.strip:empty{display:none}.strip p{margin:0 0 6px;font-size:14px}
+.strip ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;counter-reset:n}
+.strip li{counter-increment:n;width:var(--f,62px);font-size:12px;text-align:center;color:var(--soft)}.strip li::after{content:counter(n)}
+.strip svg{display:block;width:100%;aspect-ratio:1;background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat #fff;border:1px solid var(--line);border-radius:4px;box-sizing:border-box}
+.strip .s{stroke-width:6}.strip .old{fill:none;stroke:#c6d2ee;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.strip .go{fill:var(--shu)}
+.sq button[aria-pressed=true]{box-shadow:inset 0 -3px var(--shu)}
 .sq{display:flex;flex-wrap:wrap;gap:6px 0}
 .sq button{width:var(--s);height:var(--s);border:1px solid var(--grid);margin-right:-1px;flex:none;position:relative;
  background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat #fff}
@@ -85,7 +91,6 @@ input.ans:not([type=file]){font:400 22px/1.4 var(--ja);margin-top:0}
 .sq .ph,.dia .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.72);line-height:1}
 svg .s{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 svg .g{opacity:.13}
-svg .dir{fill:none;stroke:var(--shu);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}svg .dir circle{fill:var(--shu);stroke:none}
 svg text{font-size:8.5px;fill:var(--shu);font-family:system-ui,sans-serif;font-weight:600}
 dialog{border:0;padding:0;border-radius:18px;width:min(92vw,420px);max-height:86dvh;color:inherit;box-shadow:0 20px 60px #14235a40}
 dialog::backdrop{background:#14235a66}
@@ -472,26 +477,25 @@ function strokes(ch){
   })().catch(()=>{kvg.delete(ch);return null}));
   return kvg.get(ch);
 }
-/* a dot where each stroke starts: it is drawn away from the dot */
-function arrows(v){
-  if(v.querySelector('.dir'))return;
-  const ns='http://www.w3.org/2000/svg';
-  for(const p of v.querySelectorAll('.s')){
-    const g=document.createElementNS(ns,'g');g.setAttribute('class','dir');
-    const o=p.getPointAtLength(0),c=document.createElementNS(ns,'circle');c.setAttribute('cx',o.x);c.setAttribute('cy',o.y);c.setAttribute('r',3);g.append(c);
-    p.after(g);
-  }
-}
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
 function squares(w,big){
   const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
   const d=n===1?300:n===2?230:n===3?160:n===4?122:Math.floor(500/n);
-  return`<div class="sq" style="--s:${s}px;--d:${d}px">${cs.map(c=>`<button data-a="stroke" data-ch="${esc(c)}" aria-label="Replay the strokes of ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div>`;
+  const first=Math.max(0,cs.findIndex(hasKanji));
+  return`<div class="sqw"><div class="sq" style="--s:${s}px;--d:${d}px">${cs.map((c,i)=>`<button data-a="stroke" data-ch="${esc(c)}" aria-pressed="${i===first}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div><div class="strip"></div></div>`;
+}
+/* one frame per stroke: earlier strokes pale, the new one dark, a dot where the pen goes down */
+function strip(box,ch,d){
+  if(!d){box.innerHTML='';return}
+  const st=p=>{const m=/^[Mm]\s*(-?[\d.]+)[\s,]*(-?[\d.]+)/.exec(p);return m?[+m[1],+m[2]]:null};
+  box.innerHTML=`<p class="sub">Stroke order for <span lang="ja">${esc(ch)}</span>, ${d.p.length} ${d.p.length===1?'stroke':'strokes'}</p><ol>${d.p.map((p,i)=>{const o=st(p);
+    return`<li><svg viewBox="0 0 109 109" role="img" aria-label="Stroke ${i+1}">${d.p.slice(0,i).map(q=>`<path class="old" d="${esc(q)}"/>`).join('')}<path class="s" d="${esc(p)}"/>${o?`<circle class="go" cx="${o[0]}" cy="${o[1]}" r="6"/>`:''}</svg></li>`}).join('')}</ol>`;
 }
 async function hydrate(){
   tip(null);helpSentences();
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
-  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected){b.innerHTML=svg(d,true);arrows(b.querySelector('svg'))}return!!d}));
+  const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected){b.innerHTML=svg(d,false)}return!!d}));
+  for(const w of document.querySelectorAll('.sqw:not([data-on])')){w.dataset.on=1;const b=w.querySelector('[aria-pressed=true]');if(b)strip(w.querySelector('.strip'),b.dataset.ch,await strokes(b.dataset.ch))}
   const L=$('.learn');if(!L||!bs.length||!L.contains(bs[0]))return;
   if(got.some(Boolean)&&!$('#dlg').open)play(L);
   if(got.includes(false))$('#nostroke').hidden=false;
@@ -499,7 +503,7 @@ async function hydrate(){
 let anim=0;
 async function play(root){
   const run=++anim,ps=[...root.querySelectorAll('.s')];
-  document.querySelectorAll('.sq .s,.sq text,.sq .dir').forEach(p=>p.removeAttribute('style'));
+  document.querySelectorAll('.sq .s,.sq text').forEach(p=>p.removeAttribute('style'));
   const num=new Map(),dir=new Map();root.querySelectorAll('svg').forEach(v=>{const t=[...v.querySelectorAll('text')];v.querySelectorAll('.s').forEach((p,i)=>{num.set(p,t[i]);const g=p.nextElementSibling;if(g&&g.classList.contains('dir'))dir.set(p,g)})});
   const tx=[...ps.map(p=>num.get(p)),...ps.map(p=>dir.get(p))].filter(Boolean);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
@@ -738,7 +742,7 @@ function session(){
     foot='<button class="big" data-a="learned">I’ve written it</button>';
   }else if(k==='e'||k==='w'){
     const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
-    task=shown?(wr?'Compare the kanji with your paper. Click one to replay its strokes.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
+    task=shown?(wr?'Compare the kanji with your paper. Click one to see its stroke order.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
     body=english(w);
     if(shown)body=pair(squares(w.w)+reading(w),english(w)+(k==='e'?said()+verdict():'')+example(w));
     else if(k==='w')body+=rd;
@@ -970,7 +974,7 @@ const ACT={
   quit:()=>{leave();view='today';visit('#/today',true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
   say:b=>speak(b.dataset.t,b),
   audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
-  stroke:b=>{if(b.querySelector('.s'))play(b)},replay:()=>play($('.learn')),close:()=>{anim++;$('#dlg').close()},
+  stroke:async b=>{const w=b.closest('.sqw');w.querySelectorAll('.sq button').forEach(x=>x.setAttribute('aria-pressed',x===b));strip(w.querySelector('.strip'),b.dataset.ch,await strokes(b.dataset.ch));if(b.querySelector('.s'))play(b)},replay:()=>play($('.learn')),close:()=>{anim++;$('#dlg').close()},
   word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
   sync:()=>{leaveSample();syncDeck()},
   send:()=>sendSentences(),
