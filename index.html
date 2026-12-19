@@ -422,6 +422,9 @@ async function syncDeck(){
 /* ---------- GitHub backup ---------- */
 let ghState='';
 const ghReady=()=>/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)&&cfg.gh&&cfg.path;
+/* GitHub stores files as base64 of their bytes. btoa alone only takes Latin-1, so text goes through UTF-8 first */
+const b64=t=>{let b='';for(const x of new TextEncoder().encode(t))b+=String.fromCharCode(x);return btoa(b)};
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 async function gh(method,body,path=cfg.path,raw){
   const u='https://api.github.com/repos/'+cfg.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/');
   return fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+cfg.gh,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'},body:body&&JSON.stringify(body)});
@@ -433,7 +436,7 @@ async function backup(){
     for(let n=0;n<3;n++){
       const r=await gh('GET');let sha,remote={};
       if(r.status===200){const j=await r.json();sha=j.sha;
-        const c=validCards(JSON.parse(atob(j.content.replace(/\s/g,''))).cards);
+        const c=validCards(JSON.parse(unb64(j.content)).cards);
         if(!c)throw Error(cfg.path+' exists in that repo but is not an Embers file. Pick another file name.');
         remote=c}
       else if(r.status===401)throw Error('GitHub rejected that token.');
@@ -446,7 +449,7 @@ async function backup(){
       cards=merge(remote,cards);await put('cards',cards);
       const snap=JSON.stringify(cards);
       if(sha&&snap===before){ghState='Backed up';await clean(snap);return}
-      const w=await gh('PUT',{message:'Update progress',content:btoa(JSON.stringify({app:'embers',v:1,cards})),sha});
+      const w=await gh('PUT',{message:'Update progress',content:b64(JSON.stringify({app:'embers',v:1,cards})),sha});
       if(w.ok){ghState='Backed up';await clean(snap);return}
       if(w.status!==409&&w.status!==422)throw Error(w.status===403||w.status===404?'That GitHub token can’t write to the repo. It needs Contents: read and write.':'GitHub returned an error ('+w.status+').');
     }
