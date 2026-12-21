@@ -820,7 +820,7 @@ function gSession(it){
     }
   }
   return`<div class="sess ${body.startsWith('<div class="pair')?'wide':''}"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
-  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
+  <div class="mid"><div class="task">${it.quiz?(it.again?'Quiz, once more: ':'Quiz: '):it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
 }
 const pair=(a,b)=>`<div class="pair"><div>${a}</div><div>${b}</div></div>`;
 function session(){
@@ -864,7 +864,7 @@ function session(){
   }
   if(shown)foot=it.ks.map(x=>marks(x,it.ks.length>1,typed(it))).join('')+(typed(it)?`<button class="big" data-a="next" ${it.ks.some(x=>S.got[x]==null)?'disabled':''}>Next</button>`:'');
   return`<div class="sess ${body.startsWith('<div class="pair')?'wide':''}"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
-  <div class="mid"><div class="task">${it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
+  <div class="mid"><div class="task">${it.quiz?(it.again?'Quiz, once more: ':'Quiz: '):it.again?'Once more: ':''}${task}</div>${body}</div><div class="foot">${foot}</div></div>`;
 }
 function hl(s,w){const stem=w.replace(/[〜~]/g,'').replace(/[ぁ-ん]+$/,'')||w,i=s.indexOf(stem);return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(stem)+'</mark>'+esc(s.slice(i+stem.length))}
 const nameOf=id=>isG(id)?gOf(id).t:word(id).w;
@@ -875,12 +875,19 @@ function finish(){
    <div class="foot"><button class="big" data-a="home">Done</button></div></div>`;
 }
 const BLANK=()=>({ans:'',judge:null,warn:'',tags:new Set,touched:false});
-function begin(items,name){if(!items.length)return;visit('#/'+name);S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
+/* after lessons, a quiz on each new item, as on WaniKani. It repeats misses and leaves the schedule alone */
+function withQuiz(items){
+  const L=items.filter(x=>x.ks[0]==='learn'||x.ks[0]==='glearn');
+  if(!L.length||L.length!==items.length)return items;
+  return[...items,...shuffle(L.map(x=>x.ks[0]==='glearn'?{id:x.id,ks:['g'],ix:1,quiz:true}:{id:x.id,ks:hasKanji(word(x.id).w)?['e','w']:['e'],quiz:true}))];
+}
+const skipQuiz=it=>it.quiz&&isG(it.id)&&cards[it.id]&&cards[it.id].g&&!cards[it.id].g.h.length&&cards[it.id].g.i>=KNOWN_STAGE;
+function begin(items,name){if(!items.length)return;items=withQuiz(items);visit('#/'+name);S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
 /* fetch the next few words' strokes ahead of time */
 function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(!isG(it.id)&&!'slj'.includes(it.ks[0]))for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
   hush();
-  S.pos++;S.got={};S.shown=S.hint=false;Object.assign(S,BLANK());
+  S.pos++;while(S.pos<S.q.length&&skipQuiz(S.q[S.pos]))S.pos++;S.got={};S.shown=S.hint=false;Object.assign(S,BLANK());
   if(S.pos>=S.q.length){S.done=true;backupAndDraw()}else warm();
   scrollTo(0,0);draw();autoplay();
 }
@@ -905,7 +912,7 @@ function doGrade(g,k){
 function commit(){
   const it=S.q[S.pos],day=dayOf();if(it.ks.some(x=>S.got[x]==null))return;
   snapshot();const miss=it.ks.filter(x=>S.got[x]===0);
-  if(it.again){if(miss.length)S.q.push({...it,ks:miss});return advance()}
+  if(it.again||it.quiz){if(miss.length)S.q.push({...it,ks:miss,again:true});return advance()}
   const c=cards[it.id];
   for(const x of it.ks){c[x]=grade(x,c[x],S.got[x],day);(S.tally[x]=S.tally[x]||[0,0,0])[S.got[x]]++}
   const k=it.ks[0];
