@@ -1139,7 +1139,7 @@ function grammarPage(){
 }
 function showGrammar(id){
   const g=GRI.get(id);if(!g)return;const D=$('#dlg');D.dataset.word='';
-  D.innerHTML=`<div class="dia stack">${gLesson(g,true)}<p class="sub">${gStatus(g)[0]}</p><button class="big" data-a="close">Done</button></div>`;
+  D.innerHTML=`<div class="dia stack">${gLesson(g,true)}<p class="sub">${gStatus(g)[0]}</p>${cards[gkey(g)]&&cards[gkey(g)].g&&cards[gkey(g)].g.i>1?`<button class="alt" data-a="grestart" data-id="${esc(g.id)}">Start over: first review in 3 hours</button>`:''}<button class="big" data-a="close">Done</button></div>`;
   if(!S&&view==='grammar')visit('#/grammar?g='+encodeURIComponent(id),false,{word:1});
   if(!D.open)D.showModal();D.scrollTop=0;
 }
@@ -1224,7 +1224,7 @@ const ACT={
     begin(SESS.listen(),'listen')},
   play1:()=>hear(1),slow:()=>hear(.65),
   sentences:()=>begin(SESS.translate(),'translate'),
-  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,glearned:()=>glearned(false),gknown:()=>glearned(true),gopen:b=>showGrammar(b.dataset.id),
+  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,glearned:()=>glearned(false),gknown:()=>glearned(true),gopen:b=>showGrammar(b.dataset.id),grestart:b=>{const id=b.dataset.id;cards['g:'+id].g=seed('g',Date.now());save();if(view==='grammar'&&!S)draw();showGrammar(id);backupAndDraw()},
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
   quit:()=>{const g=S&&S.game;leave();view=g?'conjugate':'today';visit('#/'+view,true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
