@@ -113,6 +113,7 @@ dialog::backdrop{background:#14235a66}
 .cv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;background:#fff;border-radius:12px;padding:12px 16px;box-shadow:inset 0 0 0 1px var(--line)}.cv [lang=ja]{font-size:22px}.cv [lang=ja]+[lang=ja]{font-size:16px;color:var(--soft)}.cv b{font-weight:650;margin-left:auto}
 .gref{font-size:15px;color:var(--soft)}.gref [lang=ja]{font-size:18px;color:var(--ink);margin-right:6px}.gref .quiet{display:inline;padding:4px 6px;text-decoration:underline}
 .lvh{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin:26px 0 4px;font-size:18px}.lvh span{font-size:14px;font-weight:400;color:var(--soft)}#wl>.lvh:first-child{margin-top:8px}
+.bar .score:first-of-type{margin-left:auto}.score{font-size:14px;color:var(--soft);white-space:nowrap}.score b{color:var(--ink);font-size:17px}.conj .wl[aria-pressed=false] span[lang]{opacity:.45}
 .glist h2{margin:28px 0 6px;font-size:18px}.glist .wl{grid-template-columns:minmax(0,1fr) auto}.glist .st{font-size:14px;color:var(--soft);white-space:nowrap;grid-column:2;grid-row:1/3}
 .glist .st.k{color:#1d6b45;font-weight:600}
 /* sentence parts and their notes */
@@ -315,6 +316,25 @@ function conjPlan(words,cards,n){
     for(const[w,x]of shuffle([...verbs])){const want=conjugate(x,f[0]);const hit=sents.find(([,,t])=>conjAt(t,want,f[0])>=0&&!out.some(o=>o.v===w.id&&o.id==='c:'+f[0]));if(hit){out.push({id:'c:'+f[0],ks:['c'],v:w.id,sw:hit[0],si:hit[1]});break}}}
     if(out.length===more)break}
   return shuffle(out).slice(0,n);
+}
+/* the conjugation game: endless, random. It leaves the review schedule alone */
+const conjOpen=()=>CONJ.filter(f=>cards['g:'+f[1]]&&cards['g:'+f[1]].n!=null);
+const conjOn=()=>conjOpen().filter(f=>!(cfg.cOff||[]).includes(f[0]));
+let VERBS=null,SENTS=null;
+function conjDeal(n,recent=[]){
+  const forms=conjOn();if(!forms.length)return[];
+  if(!VERBS||VERBS.d!==deck){VERBS=deck.words.map(w=>[w,verbOf(w)]).filter(v=>v[1]);VERBS.d=deck;SENTS=deck.words.flatMap(w=>w.ss.map((s,i)=>[w.id,i,s[0]]))}
+  if(!VERBS.length)return[];
+  const out=[],seen=new Set(recent),rnd=a=>a[Math.floor(Math.random()*a.length)];
+  for(let k=0;k<n*4&&out.length<n;k++){
+    const f=rnd(forms);let pick=null;
+    for(let t=0;t<25&&!pick;t++){const[w,x]=rnd(VERBS),key=f[0]+w.id;if(seen.has(key))continue;
+      const want=conjugate(x,f[0]),hit=SENTS.find(([,,s])=>conjAt(s,want,f[0])>=0);
+      if(hit)pick={id:'c:'+f[0],ks:['c'],v:w.id,sw:hit[0],si:hit[1]}}
+    if(!pick){const[w]=rnd(VERBS);if(seen.has(f[0]+w.id)&&VERBS.length>3)continue;pick={id:'c:'+f[0],ks:['c'],v:w.id}}
+    seen.add(f[0]+pick.v);out.push(pick);
+  }
+  return out;
 }
 /* ---------- grammar ----------
    Each point is stored in cards under g:<id>, with one track, g. Lessons come in curriculum order. */
@@ -719,10 +739,11 @@ if('popover'in HTMLElement.prototype){
    #/review  #/learn  #/translate  #/listen   a session, kept for this tab so a refresh resumes it */
 const SESS={review:()=>shuffle([...plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]!=='learn'),...gramPlan(cards,cfg,dayOf()).due]),
   'learn-grammar':()=>gramPlan(cards,cfg,dayOf()).neu,
-  conjugate:()=>conjPlan(deck.words,cards,cfg.conj),
+  'conjugate/play':()=>conjDeal(12),
   learn:()=>plan(deck.words,cards,cfg,dayOf()).q.filter(x=>x.ks[0]==='learn'),
   translate:()=>planSentences(deck.words,cards,deck.known,cfg.sent,dayOf()),
   listen:()=>mute()?[]:planListening(deck.words,cards,deck.known,cfg.listen,dayOf())};
+const VIEWS=['today','words','grammar','conjugate','settings'];
 const FILTERS=['all','started','weak','new'];
 const tab={get:k=>{try{return JSON.parse(sessionStorage.getItem('embers-'+k),(_,v)=>v&&v.$set?new Set(v.$set):v)}catch(e){return null}},
   set:(k,v)=>{try{v==null?sessionStorage.removeItem('embers-'+k):sessionStorage.setItem('embers-'+k,JSON.stringify(v,(_,x)=>x instanceof Set?{$set:[...x]}:x))}catch(e){}}};
@@ -741,18 +762,19 @@ function leave(){hush();S=null;keep()}
 function route(first){
   const[path,qs]=location.hash.replace(/^#\/?/,'').split('?'),[a,b]=path.split('/'),p=new URLSearchParams(qs||''),D=$('#dlg');
   let wid=0;
-  if(SESS[a]&&deck&&deck.words.length){
+  const key=SESS[path]?path:SESS[a]?a:null;
+  if(key&&deck&&deck.words.length){
     const o=tab.get('session');
-    if(o&&o.S&&o.h===location.hash&&Date.now()-o.at<6*HOUR&&o.S.q.every(x=>isC(x.id)?cOf(x.id)&&word(x.v)&&word(x.sw):isG(x.id)?gOf(x.id):word(x.id))){
+    if(o&&o.S&&o.h===location.hash&&Date.now()-o.at<6*HOUR&&o.S.q.every(x=>isC(x.id)?cOf(x.id)&&word(x.v)&&(x.sw==null||word(x.sw)):isG(x.id)?gOf(x.id):word(x.id))){
       S=o.S;draw();warm();
       if(S.judge&&/^Checking/.test(S.judge.msg))judgeSentence();
       return;
     }
-    const items=first?SESS[a]():[];
-    if(items.length)return begin(items,a);
+    const items=first?SESS[key]():[];
+    if(items.length)return begin(items,key);
   }
   if(S)leave();
-  view=['today','words','grammar','settings'].includes(a)?a:'today';
+  view=VIEWS.includes(a)?a:'today';
   if(view==='words'){filter=FILTERS.includes(b)?b:'all';q=p.get('q')||'';wid=+p.get('w')}
   const gid=view==='grammar'?p.get('g'):null;
   if(D.open&&!wid&&!gid){D.dataset.word='';D.close()}
@@ -771,11 +793,11 @@ history.scrollRestoration='manual';
 function draw(){
   showVoice();
   const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
-  document.title=(S?{review:'Review','learn-grammar':'Grammar lesson',conjugate:'Conjugate',learn:'Learn',translate:'Translate',listen:'Listen'}[location.hash.slice(2)]||'Practice':view[0].toUpperCase()+view.slice(1))+', Embers';
+  document.title=(S?{review:'Review','learn-grammar':'Grammar lesson','conjugate/play':'Conjugate',learn:'Learn',translate:'Translate',listen:'Listen'}[location.hash.slice(2)]||'Practice':view[0].toUpperCase()+view.slice(1))+', Embers';
   if(S){A.innerHTML=S.done?finish():session();hydrate();keep();return}
-  N.innerHTML='<span class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">Embers</span>'+[['today','Today'],['words','Words'],['grammar','Grammar'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
+  N.innerHTML='<span class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">Embers</span>'+[['today','Today'],['words','Words'],['grammar','Grammar'],['conjugate','Conjugate'],['settings','Settings']].map(([k,t])=>`<button data-a="go" data-v="${k}" ${view===k?'aria-current="page"':''}>${t}</button>`).join('');
   const m=(saveErr?'<div class="msg" role="alert">This browser isn’t letting Embers save. Export your progress from Settings before closing.</div>':'')+(note?`<div class="msg" role="status">${esc(note)}</div>`:'')+(busy?`<div class="msg ok" role="status">${esc(busy)}</div>`:'');
-  A.innerHTML=m+(view==='today'?today():view==='words'?words():view==='grammar'?grammarPage():settings());
+  A.innerHTML=m+(view==='today'?today():view==='words'?words():view==='grammar'?grammarPage():view==='conjugate'?conjPage():settings());
 }
 function today(){
   if(!deck||!deck.words.length)return`<div class="stack" id="hello" style="padding-top:12vh"><p class="en">Keep your burned words alive.</p>
@@ -789,7 +811,6 @@ function today(){
   const A=[['start',p.rev,`Review ${p.rev}`,p.next?'Next '+when(p.next):'English to Japanese','Review',p.next?'Next '+when(p.next):'Learn something first'],
     ['grammar',gp.neu.length,`Learn ${gp.neu.length} grammar`,'First review in three hours','Learn grammar',gp.left?'Today’s new grammar is done':'All grammar started'],
     [p.neu?'learn':'more',nl,`Learn ${nl} ${p.neu?nl===1?'word':'words':'more words'}`,p.paused?'Paused while reviews are high':p.neu?'First review in three hours':'Today’s new words are done','Learn words','Every word is started'],
-    ['conj',CONJ.some(f=>cards['g:'+f[1]])?cfg.conj:0,`Conjugate ${cfg.conj}`,'Your verbs in your sentences','Conjugate','Opens after the ます lesson'],
     ['sentences',sn,`Translate ${sn}`,'English to Japanese','Translate',seen?'Opens as you learn the grammar':'Opens after your first review'],
     ['listen',mute()?0:ln,`Listen to ${ln}`,'Type what you hear','Listen',mute()?'Needs Chrome on a computer':heard?'Done for today':'Opens as you learn the grammar']];
   const first=A.findIndex(a=>a[1]&&a[0]!=='more');
@@ -888,13 +909,17 @@ function gSession(it){
 }
 const pair=(a,b)=>`<div class="pair"><div>${a}</div><div>${b}</div></div>`;
 function cParts(it){
-  const w=word(it.v),x=verbOf(w),f=cOf(it.id),t=word(it.sw).ss[it.si],want=conjugate(x,f[0]),i=conjAt(t[0],want,f[0]);
+  const w=word(it.v),x=verbOf(w),f=cOf(it.id),want=conjugate(x,f[0]);
+  if(it.sw==null)return{w,x,f,t:null,want,kana:conjugate(x,f[0],true),a:'',z:''};
+  const t=word(it.sw).ss[it.si],i=conjAt(t[0],want,f[0]);
   return{w,x,f,t,want,kana:conjugate(x,f[0],true),a:t[0].slice(0,i),z:t[0].slice(i+want.length)};
 }
 function cSession(it){
   const P=cParts(it),shown=S.shown;let body,foot;
-  body=`<div class="en long">${esc(P.t[1])}</div>
-   <div class="jp mids gq" lang="ja">${esc(P.a)}<span class="blank${shown?' on':''}" style="--n:${[...P.want].length}">${shown?esc(P.want):''}</span>${esc(P.z)}${shown?say(P.t[0]):''}</div>
+  body=P.t?`<div class="en long">${esc(P.t[1])}</div>
+   <div class="jp mids gq" lang="ja">${esc(P.a)}<span class="blank${shown?' on':''}" style="--n:${[...P.want].length}">${shown?esc(P.want):''}</span>${esc(P.z)}${shown?say(P.t[0]):''}</div>`
+   :`<div class="en long">${esc(P.w.m[0])}</div>${shown?`<div class="jp mids" lang="ja"><span class="blank on">${esc(P.want)}</span></div>`:''}`;
+  body+=`
    <div class="cv"><span lang="ja">${esc(P.x.t)}</span><span lang="ja">${esc(P.x.r)}</span><b>${esc(P.f[2])}</b></div>`;
   if(!shown){
     body+=(S.warn?`<div class="judge" role="alert">${esc(S.warn)}</div>`:'')+`<input class="ans" id="ans" lang="ja" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Your answer" placeholder="Type in romaji or Japanese" value="${esc(S.ans)}">`;
@@ -903,8 +928,10 @@ function cSession(it){
     body+=said()+verdict()+`<div class="gref"><span lang="ja">${esc(P.want)}</span> ${esc(P.kana)} <button class="quiet" data-a="gopen" data-id="${esc(P.f[1])}">Read the lesson</button></div>`;
     foot=marks('c',false,true)+`<button class="big" data-a="next" ${S.got.c==null?'disabled':''}>Next</button>`;
   }
-  return`<div class="sess"><div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>
-  <div class="mid"><div class="task">${it.again?'Once more: ':''}${shown?(S.got.c===2?'Right':'The answer'):'Conjugate the verb to fit the sentence'}</div>${body}</div><div class="foot">${foot}</div></div>`;
+  const G=S.game,bar=G?`<div class="bar"><button data-a="quit">Stop</button><span class="score"><b>${G.streak}</b> in a row</span><span class="score">${G.right} of ${G.played} right</span><span class="score">Best <b>${Math.max(cfg.cBest||0,G.streak)}</b></span></div>`
+   :`<div class="bar"><button data-a="quit">Close</button><i><u style="width:${S.pos/S.q.length*100}%"></u></i><button data-a="undo" ${S.undo.length?'':'disabled style="opacity:.35"'}>Undo</button></div>`;
+  return`<div class="sess">${bar}
+  <div class="mid"><div class="task">${it.again?'Once more: ':''}${shown?(S.got.c===2?'Right':'The answer'):P.t?'Conjugate the verb to fit the sentence':'Conjugate the verb'}</div>${body}</div><div class="foot">${foot}</div></div>`;
 }
 function session(){
   if(isC(S.q[S.pos].id))return cSession(S.q[S.pos]);
@@ -966,7 +993,7 @@ function withQuiz(items){
   return[...items,...shuffle(L.map(x=>x.ks[0]==='glearn'?{id:x.id,ks:['g'],ix:1,quiz:true}:{id:x.id,ks:hasKanji(word(x.id).w)?['e','w']:['e'],quiz:true}))];
 }
 const skipQuiz=it=>it.quiz&&isG(it.id)&&cards[it.id]&&cards[it.id].g&&!cards[it.id].g.h.length&&cards[it.id].g.i>=KNOWN_STAGE;
-function begin(items,name){if(!items.length)return;items=withQuiz(items);visit('#/'+name);S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[]};note='';scrollTo(0,0);draw();warm();autoplay()}
+function begin(items,name){if(!items.length)return;items=withQuiz(items);visit('#/'+name);S={q:items,pos:0,got:{},shown:false,hint:false,...BLANK(),undo:[],tally:{},missed:[],learned:[],game:name==='conjugate/play'?{streak:0,right:0,played:0}:null};note='';scrollTo(0,0);draw();warm();autoplay()}
 /* fetch the next few words' strokes ahead of time */
 function warm(){for(const it of S.q.slice(S.pos,S.pos+4))if(!isG(it.id)&&!isC(it.id)&&!'slj'.includes(it.ks[0]))for(const c of word(it.id).w.replace(/[〜~]/g,''))strokes(c)}
 function advance(){
@@ -996,6 +1023,11 @@ function doGrade(g,k){
 function commit(){
   const it=S.q[S.pos],day=dayOf();if(it.ks.some(x=>S.got[x]==null))return;
   snapshot();const miss=it.ks.filter(x=>S.got[x]===0);
+  if(S.game){const G=S.game,ok=!miss.length;G.played++;
+    if(ok){G.right++;G.streak++;if(G.streak>(cfg.cBest||0)){cfg.cBest=G.streak;put('cfg',cfg).catch(()=>{})}}else{G.streak=0;S.q.splice(Math.min(S.q.length,S.pos+5),0,{...it,again:true})}
+    const st=cfg.cStats||(cfg.cStats={}),f=it.id.slice(2);st[f]=[(st[f]||[0,0])[0]+(ok?1:0),(st[f]||[0,0])[1]+1];put('cfg',cfg).catch(()=>{});
+    if(S.q.length-S.pos<4)S.q.push(...conjDeal(10,S.q.slice(-12).map(x=>x.id.slice(2)+x.v)));
+    S.undo=[];return advance()}
   if(it.again||it.quiz){if(miss.length)S.q.push({...it,ks:miss,again:true});return advance()}
   const c=cards[it.id]||(cards[it.id]={n:day});
   for(const x of it.ks){c[x]=grade(x,c[x],S.got[x],day);(S.tally[x]=S.tally[x]||[0,0,0])[S.got[x]]++}
@@ -1092,6 +1124,14 @@ function gStatus(g){
   if(c.g.i>=KNOWN_STAGE)return['Known','k'];
   return[isDue(c.g,Date.now())?'Review due':'Learning, next '+when(c.g.at),''];
 }
+function conjPage(){
+  const open=new Set(conjOpen().map(f=>f[0])),off=new Set(cfg.cOff||[]),st=cfg.cStats||{},nv=deck?deck.words.filter(w=>verbOf(w)).length:0;
+  const rows=CONJ.map(f=>{const o=open.has(f[0]),g=gOf('g:'+f[1]),x=st[f[0]];
+    return`<button class="wl" data-a="${o?'cform':'gopen'}" ${o?`data-f="${f[0]}" aria-pressed="${!off.has(f[0])}"`:`data-id="${f[1]}"`}><span lang="ja">${esc(f[2].split(': ')[1]||f[3])}</span><span class="sub">${esc(f[2].split(':')[0])}</span><span class="st">${o?(off.has(f[0])?'Off':x?Math.round(x[0]/x[1]*100)+'% of '+x[1]:'On'):'After the '+esc(g?g.t:f[3])+' lesson'}</span></button>`}).join('');
+  return`<div class="glist conj"><p class="sub" style="margin:0">Play as long as you like. Each round uses one of your ${nv} burned verbs and, where one exists, a WaniKani sentence it appears in. This game doesn’t change your review schedule.</p>
+   <div class="stack" style="margin:22px 0 6px;max-width:420px"><button class="big" data-a="play" ${conjOn().length&&nv?'':'disabled'}>${open.size?'Play':'Opens after the ます lesson'}</button>${cfg.cBest?`<div class="sub">Best streak: ${cfg.cBest}</div>`:''}</div>
+   <h2>Forms</h2><p class="sub" style="margin:0 0 6px">Click a form to leave it out of the game. New forms open as you start their grammar lessons.</p><div>${rows}</div></div>`;
+}
 function grammarPage(){
   const lv=['N5','N4','N3','N2','N1'],st=GR.filter(g=>cards[gkey(g)]).length,kn=GR.filter(g=>gStatus(g)[1]).length;
   return`<div class="glist"><p class="sub" style="margin:0">${st} of ${GR.length} started, ${kn} known. A grammar point counts as known once it has reached the one-week review. Translation and listening sentences open when every grammar point in them is known.</p>
@@ -1176,7 +1216,8 @@ const ACT={
   unsample:()=>{leaveSample();draw()},
   start:()=>begin(SESS.review(),'review'),
   grammar:()=>begin(SESS['learn-grammar'](),'learn-grammar'),
-  conj:()=>{const q=SESS.conjugate();if(!q.length){note='None of your WaniKani sentences use the forms you’ve learned yet.';scrollTo(0,0);return draw()}begin(q,'conjugate')},
+  play:()=>{const q=conjDeal(12);if(!q.length)return;begin(q,'conjugate/play')},
+  cform:b=>{const f=b.dataset.f,off=new Set(cfg.cOff||[]);off.has(f)?off.delete(f):off.add(f);if(conjOpen().every(x=>off.has(x[0])))return;cfg.cOff=[...off];put('cfg',cfg).catch(()=>{});draw()},
   learn:()=>begin(SESS.learn(),'learn'),
   more:()=>{const p=plan(deck.words,cards,cfg,dayOf());begin(plan(deck.words,cards,{perDay:p.intro+5,pause:1e9},dayOf()).q.filter(x=>x.ks[0]==='learn'),'learn')},
   listen:()=>{if(mute())return draw();
@@ -1186,7 +1227,7 @@ const ACT={
   show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,glearned:()=>glearned(false),gknown:()=>glearned(true),gopen:b=>showGrammar(b.dataset.id),
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
-  quit:()=>{leave();view='today';visit('#/today',true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
+  quit:()=>{const g=S&&S.game;leave();view=g?'conjugate':'today';visit('#/'+view,true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
   say:b=>speak(b.dataset.t,b),
   audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
   stroke:async b=>{const w=b.closest('.sqw');w.querySelectorAll('.sq button').forEach(x=>x.setAttribute('aria-pressed',x===b));strip(w.querySelector('.strip'),b.dataset.ch,await strokes(b.dataset.ch));if(b.querySelector('.s'))play(b)},replay:()=>play($('.learn')),close:()=>{anim++;$('#dlg').close()},
@@ -1216,7 +1257,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
   if(!S||S.done||$('#dlg').open||e.metaKey||e.ctrlKey||e.isComposing||e.keyCode===229||e.target.closest('button'))return;
   const it=S.q[S.pos];
-  if(e.target.id==='ans'){if(e.key==='Enter'&&it.ks[0]==='e'){e.preventDefault();check()}return}
+  if(e.target.id==='ans'){if(e.key==='Enter'&&(it.ks[0]==='e'||it.ks[0]==='c')){e.preventDefault();check()}return}
   if(it.ks[0]==='glearn'){if(e.key==='Enter'){e.preventDefault();glearned(false)}return}
   if(e.key===' '&&!S.shown&&!typed(it)){e.preventDefault();it.ks[0]==='learn'?learned():ACT.show()}
   else if(e.key==='Enter'&&S.shown&&typed(it)){e.preventDefault();commit()}
