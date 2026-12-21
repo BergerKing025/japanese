@@ -112,6 +112,7 @@ dialog::backdrop{background:#14235a66}
 .blank{display:inline-block;min-width:calc(var(--n)*1em);border-bottom:3px solid var(--ink);margin:0 3px;text-align:center}.blank.on{border-color:var(--now);background:#ffe2c4;border-radius:3px 3px 0 0}
 .cv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;background:#fff;border-radius:12px;padding:12px 16px;box-shadow:inset 0 0 0 1px var(--line)}.cv [lang=ja]{font-size:22px}.cv [lang=ja]+[lang=ja]{font-size:16px;color:var(--soft)}.cv b{font-weight:650;margin-left:auto}
 .gref{font-size:15px;color:var(--soft)}.gref [lang=ja]{font-size:18px;color:var(--ink);margin-right:6px}.gref .quiet{display:inline;padding:4px 6px;text-decoration:underline}
+.lvh{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin:26px 0 4px;font-size:18px}.lvh span{font-size:14px;font-weight:400;color:var(--soft)}#wl>.lvh:first-child{margin-top:8px}
 .glist h2{margin:28px 0 6px;font-size:18px}.glist .wl{grid-template-columns:minmax(0,1fr) auto}.glist .st{font-size:14px;color:var(--soft);white-space:nowrap;grid-column:2;grid-row:1/3}
 .glist .st.k{color:#1d6b45;font-weight:600}
 /* sentence parts and their notes */
@@ -191,6 +192,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 <dialog id="dlg"></dialog>
 <div id="tip" popover="manual" role="tooltip"></div>
 <script src="grammar/n5.js"></script>
+<script src="grammar/n5b.js"></script>
 <script>
 "use strict";
 /* ---------- scheduling ----------
@@ -262,7 +264,7 @@ function forecast(words,cards,now){
 const CONJ=[
  ['masu','masu','polite: ます','ます'],['masen','masen','polite negative: ません','ません'],['mashita','mashita','polite past: ました','ました'],
  ['masendeshita','masendeshita','polite past negative: ませんでした','ませんでした'],['mashou','mashou','let’s: ましょう','ましょう'],['masenka','masenka','invitation: ませんか','ませんか'],
- ['tai','tai','want to: たい','たい'],['tekudasai','te-kudasai','please do: てください','ください'],['teiru','te-iru','is doing: ています','います']
+ ['tai','tai','want to: たい','たい'],['nai','nai','plain negative: ない','ない'],['ta','ta','plain past: た','た'],['nakatta','nakatta','plain past negative: なかった','なかった'],['naide','naide-kudasai','please don’t: ないでください','ないでください'],['temoii','temo-ii','may: てもいい','てもいい'],['tekudasai','te-kudasai','please do: てください','ください'],['teiru','te-iru','is doing: ています','います']
 ];
 const ODD=/^(いらっしゃる|くださる|下さる|なさる|おっしゃる|ござる|ある|有る)$/;
 const GODAN={'う':['い','って'],'つ':['ち','って'],'る':['り','って'],'む':['み','んで'],'ぶ':['び','んで'],'ぬ':['に','んで'],'く':['き','いて'],'ぐ':['ぎ','いで'],'す':['し','して']};
@@ -282,12 +284,20 @@ function stems(x,s){
   if(/^(行|い)く$/.test(s.slice(-2))||s.endsWith('行く'))return[b+'き',b+'って'];
   return[b+GODAN[L][0],b+GODAN[L][1]];
 }
+const NEG={'う':'わ','つ':'た','る':'ら','む':'ま','ぶ':'ば','ぬ':'な','く':'か','ぐ':'が','す':'さ'};
+function negStem(x,s){
+  if(x.cls==='ichi')return s.slice(0,-1);
+  if(x.cls==='suru')return s.slice(0,-2)+'し';
+  if(x.cls==='kuru')return s==='来る'?'来':'こ';
+  return s.slice(0,-1)+NEG[s.slice(-1)];
+}
 function conjugate(x,form,kana){
-  const[m,te]=stems(x,kana?x.r:x.t);
+  const s=kana?x.r:x.t,[m,te]=stems(x,s),n=negStem(x,s),ta=te.replace(/て$/,'た').replace(/で$/,'だ');
+  if(form==='nai')return n+'ない';if(form==='nakatta')return n+'なかった';if(form==='naide')return n+'ないでください';if(form==='ta')return ta;if(form==='temoii')return te+'もいい';
   return{masu:m+'ます',masen:m+'ません',mashita:m+'ました',masendeshita:m+'ませんでした',mashou:m+'ましょう',masenka:m+'ませんか',tai:m+'たい',tekudasai:te+'ください',teiru:te+'います'}[form];
 }
 /* where the form stands complete in a sentence: ません must not run on into ませんでした or ませんか, たい not into たくない */
-const LONGER={masen:/^(でした|か)/,tai:/^く/,masu:/^(ん|し)/};
+const LONGER={masen:/^(でした|か)/,tai:/^く/,masu:/^(ん|し)/,nai:/^で/,ta:/^[いくらりろ]/};
 function conjAt(t,want,form){let i=-1;while((i=t.indexOf(want,i+1))>=0)if(!(LONGER[form]&&LONGER[form].test(t.slice(i+want.length))))return i;return-1}
 function conjPlan(words,cards,n){
   const forms=CONJ.filter(f=>cards['g:'+f[1]]&&cards['g:'+f[1]].n!=null);
@@ -859,10 +869,10 @@ function gSession(it){
     body=pair(gLesson(g,false),`<div class="gex">${g.s.map(([j,e])=>`<div class="eg"><p lang="ja">${gEx(j)}${say(gFull(j))}</p><p>${esc(e)}</p></div>`).join('')}</div>`);
     foot='<button class="big" data-a="glearned">Got it</button><button class="quiet" data-a="gknown">I already know this</button>';
   }else{
-    const[src,en]=g.s[it.ix%g.s.length],p=gSplit(src),w=Math.max(2,[...gPlain(p.alts[0])].length);
+    const[src,en,hint]=g.s[it.ix%g.s.length],p=gSplit(src),w=Math.max(2,[...gPlain(p.alts[0])].length);
     task=shown?(S.got.g===2?'Right':'The answer'):'Fill in the blank';
     body=`<div class="en long">${esc(en)}</div>
-     <div class="jp mids gq" lang="ja">${gRuby(p.a)}<span class="blank${shown?' on':''}" style="--n:${w}">${shown?gRuby(p.alts[0]):''}</span>${gRuby(p.z)}${shown?say(gFull(src)):''}</div>`;
+     <div class="jp mids gq" lang="ja">${gRuby(p.a)}<span class="blank${shown?' on':''}" style="--n:${w}">${shown?gRuby(p.alts[0]):''}</span>${gRuby(p.z)}${shown?say(gFull(src)):''}</div>${hint&&!shown?`<div class="cv"><span lang="ja">${esc(hint)}</span><b>use this verb</b></div>`:''}`;
     if(!shown){
       body+=(S.hint?`<div class="sub">Hint: ${esc(g.m)}</div>`:`<div><button class="quiet" data-a="hint" style="padding:0">Show a hint</button></div>`)
        +(S.warn?`<div class="judge" role="alert">${esc(S.warn)}</div>`:'')
@@ -1061,7 +1071,11 @@ function wordRows(){
   const s=q.trim().toLowerCase();
   if(s)L=L.filter(w=>w.w.includes(s)||w.r.some(r=>r.includes(s))||w.m.some(m=>m.toLowerCase().includes(s)));
   if(!L.length)return`<p class="sub">${filter==='started'&&!s?'Words show up here once you’ve learned them.':'No words match.'}</p>`;
-  return L.slice(0,200).map(w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}${filter==='started'&&!waits(w)?', next '+when(next(w)):''}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`).join('')+(L.length>200?`<p class="sub">Showing 200 of ${L.length}. Search to narrow it down.</p>`:'');
+  const row=w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}${filter==='started'&&!waits(w)?', next '+when(next(w)):''}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`;
+  if(filter==='started')return L.map(row).join('');
+  /* by WaniKani level, as on WaniKani */
+  const by=new Map();for(const w of[...L].sort((a,b)=>a.lv-b.lv||a.b-b.b)){if(!by.has(w.lv))by.set(w.lv,[]);by.get(w.lv).push(w)}
+  return[...by].map(([lv,ws])=>`<h2 class="lvh">Level ${lv}<span>${ws.length}</span></h2>${ws.map(row).join('')}`).join('');
 }
 function words(){
   if(!deck)return'<p class="sub">Your burned words will show here once WaniKani is connected.</p>';
@@ -1079,9 +1093,9 @@ function gStatus(g){
   return[isDue(c.g,Date.now())?'Review due':'Learning, next '+when(c.g.at),''];
 }
 function grammarPage(){
-  const lv=[...new Set(GR.map(g=>g.lv))],st=GR.filter(g=>cards[gkey(g)]).length,kn=GR.filter(g=>gStatus(g)[1]).length;
+  const lv=['N5','N4','N3','N2','N1'],st=GR.filter(g=>cards[gkey(g)]).length,kn=GR.filter(g=>gStatus(g)[1]).length;
   return`<div class="glist"><p class="sub" style="margin:0">${st} of ${GR.length} started, ${kn} known. A grammar point counts as known once it has reached the one-week review. Translation and listening sentences open when every grammar point in them is known.</p>
-  ${lv.map(l=>`<h2>${l}</h2><div>${GR.filter(g=>g.lv===l).map(g=>{const[t,c]=gStatus(g);return`<button class="wl" data-a="gopen" data-id="${esc(g.id)}"><span lang="ja">${esc(g.t)}</span><span class="sub">${esc(g.m)}</span><span class="st ${c}">${t}</span></button>`}).join('')}</div>`).join('')}</div>`;
+  ${lv.map(l=>`<h2>${l}<span class="sub" style="font-size:14px;font-weight:400;margin-left:10px">${GR.filter(g=>g.lv===l).length?GR.filter(g=>g.lv===l&&cards[gkey(g)]).length+' of '+GR.filter(g=>g.lv===l).length+' started':''}</span></h2><div>${GR.filter(g=>g.lv===l).length?'':'<p class="sub" style="margin:0">Lessons for this level are still being written.</p>'}${GR.filter(g=>g.lv===l).map(g=>{const[t,c]=gStatus(g);return`<button class="wl" data-a="gopen" data-id="${esc(g.id)}"><span lang="ja">${esc(g.t)}</span><span class="sub">${esc(g.m)}</span><span class="st ${c}">${t}</span></button>`}).join('')}</div>`).join('')}</div>`;
 }
 function showGrammar(id){
   const g=GRI.get(id);if(!g)return;const D=$('#dlg');D.dataset.word='';
