@@ -623,6 +623,8 @@ function strip(box,ch,d){
 }
 async function hydrate(){
   tip(null);helpSentences();
+  /* phones get each sentence's readings ready ahead, since they can only speak right after a tap */
+  if(!matchMedia('(pointer:fine)').matches)setTimeout(()=>{for(const b of document.querySelectorAll('[data-a=say][data-t]'))if(!lexed.has(b.dataset.t))lexOf(b.dataset.t)},800);
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
   const got=await Promise.all(bs.map(async b=>{b.dataset.on=1;const d=await strokes(b.dataset.ch);if(d&&b.isConnected){b.innerHTML=svg(d,false)}return!!d}));
   for(const w of document.querySelectorAll('.sqw:not([data-on])')){w.dataset.on=1;const b=w.querySelector('[aria-pressed=true]');if(b)strip(w.querySelector('.strip'),b.dataset.ch,await strokes(b.dataset.ch))}
@@ -1202,7 +1204,27 @@ function autoplay(){
   if(S.q[S.pos].ks[0]==='l')hear(1);
   if(matchMedia('(pointer:fine)').matches)focusAns();
 }
+/* The voice guesses readings and sometimes picks a rare one (毎朝 as まいちょう).
+   Words you've learned are read out with their WaniKani reading instead. The text on screen doesn't change. */
+let RD=null;
+function aloud(t,a){
+  if(!a||!deck)return t;
+  if(!RD||RD.d!==deck){RD=new Map(deck.words.filter(w=>/\p{Script=Han}/u.test(w.w)&&w.r&&w.r[0]).map(w=>[w.w,w.r[0]]));RD.d=deck}
+  return a.map(p=>{
+    const s=p.s,e=p.e,r=e&&RD.get(e.w);if(!r)return s;
+    if(s===e.w)return r;
+    const tail=(e.w.match(/[ぁ-ん]+$/)||[''])[0],stem=e.w.slice(0,e.w.length-tail.length);
+    if(!stem||/来る$/.test(e.w)||/[ぁ-んァ-ヶ]/.test(stem)||!r.endsWith(tail)||!s.startsWith(stem))return s;
+    return r.slice(0,r.length-tail.length)+s.slice(stem.length);
+  }).join('');
+}
 function speak(t,b,rate=.9){
+  if(lexed.has(t))return say0(aloud(t,lexed.get(t)),b,rate);
+  /* a phone only speaks straight after a tap, so there it reads the plain text the first time */
+  if(!matchMedia('(pointer:fine)').matches){lexOf(t);return say0(t,b,rate)}
+  lexOf(t).then(a=>say0(aloud(t,a),b,rate),()=>say0(t,b,rate));
+}
+function say0(t,b,rate){
   hush();const u=new SpeechSynthesisUtterance(t),v=voice();
   u.lang='ja-JP';u.rate=rate;if(v)u.voice=v;
   const fail=()=>{if(!b){const x=$('#novoice');if(x)x.hidden=false;return}if(b.isConnected)b.outerHTML='<span class="sub" role="status" style="font:14px system-ui"> Couldn’t play. Check your connection.</span>'};
