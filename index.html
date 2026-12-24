@@ -194,6 +194,10 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 <div id="tip" popover="manual" role="tooltip"></div>
 <script src="grammar/n5.js"></script>
 <script src="grammar/n5b.js"></script>
+<script src="grammar/n4a.js"></script>
+<script src="grammar/n4b.js"></script>
+<script src="grammar/n4c.js"></script>
+<script src="grammar/n4d.js"></script>
 <script>
 "use strict";
 /* ---------- scheduling ----------
@@ -265,7 +269,8 @@ function forecast(words,cards,now){
 const CONJ=[
  ['masu','masu','polite: ます','ます'],['masen','masen','polite negative: ません','ません'],['mashita','mashita','polite past: ました','ました'],
  ['masendeshita','masendeshita','polite past negative: ませんでした','ませんでした'],['mashou','mashou','let’s: ましょう','ましょう'],['masenka','masenka','invitation: ませんか','ませんか'],
- ['tai','tai','want to: たい','たい'],['nai','nai','plain negative: ない','ない'],['ta','ta','plain past: た','た'],['nakatta','nakatta','plain past negative: なかった','なかった'],['naide','naide-kudasai','please don’t: ないでください','ないでください'],['temoii','temo-ii','may: てもいい','てもいい'],['tekudasai','te-kudasai','please do: てください','ください'],['teiru','te-iru','is doing: ています','います']
+ ['tai','tai','want to: たい','たい'],['nai','nai','plain negative: ない','ない'],['ta','ta','plain past: た','た'],['nakatta','nakatta','plain past negative: なかった','なかった'],['naide','naide-kudasai','please don’t: ないでください','ないでください'],['temoii','temo-ii','may: てもいい','てもいい'],['tekudasai','te-kudasai','please do: てください','ください'],['teiru','te-iru','is doing: ています','います'],
+ ['kanou','kanou','potential (can): える／られる','える'],['you','you','volitional (let’s): おう／よう','よう'],['ba','ba','if: ば','ば'],['tara','tara','if, when: たら','たら'],['ukemi','ukemi','passive (is done): れる／られる','れる'],['shieki','shieki','causative (make, let): せる／させる','せる']
 ];
 const ODD=/^(いらっしゃる|くださる|下さる|なさる|おっしゃる|ござる|ある|有る)$/;
 const GODAN={'う':['い','って'],'つ':['ち','って'],'る':['り','って'],'む':['み','んで'],'ぶ':['び','んで'],'ぬ':['に','んで'],'く':['き','いて'],'ぐ':['ぎ','いで'],'す':['し','して']};
@@ -292,8 +297,17 @@ function negStem(x,s){
   if(x.cls==='kuru')return s==='来る'?'来':'こ';
   return s.slice(0,-1)+NEG[s.slice(-1)];
 }
+const EROW={'う':'え','つ':'て','る':'れ','む':'め','ぶ':'べ','ぬ':'ね','く':'け','ぐ':'げ','す':'せ'},OROW={'う':'お','つ':'と','る':'ろ','む':'も','ぶ':'ぼ','ぬ':'の','く':'こ','ぐ':'ご','す':'そ'};
+function conjN4(x,s,form,n){
+  const g=s.slice(0,-1),L=s.slice(-1);
+  if(x.cls==='ichi')return{kanou:g+'られる',you:g+'よう',ba:g+'れば',ukemi:g+'られる',shieki:g+'させる'}[form];
+  if(x.cls==='suru'){const b=s.slice(0,-2);return{kanou:b+'できる',you:b+'しよう',ba:b+'すれば',ukemi:b+'される',shieki:b+'させる'}[form]}
+  if(x.cls==='kuru'){const k=s==='来る'?'来':'こ';return{kanou:k+'られる',you:k+'よう',ba:(s==='来る'?'来':'く')+'れば',ukemi:k+'られる',shieki:k+'させる'}[form]}
+  return{kanou:g+EROW[L]+'る',you:g+OROW[L]+'う',ba:g+EROW[L]+'ば',ukemi:n+'れる',shieki:n+'せる'}[form];
+}
 function conjugate(x,form,kana){
   const s=kana?x.r:x.t,[m,te]=stems(x,s),n=negStem(x,s),ta=te.replace(/て$/,'た').replace(/で$/,'だ');
+  if(form==='tara')return ta+'ら';if(['kanou','you','ba','ukemi','shieki'].includes(form))return conjN4(x,s,form,n);
   if(form==='nai')return n+'ない';if(form==='nakatta')return n+'なかった';if(form==='naide')return n+'ないでください';if(form==='ta')return ta;if(form==='temoii')return te+'もいい';
   return{masu:m+'ます',masen:m+'ません',mashita:m+'ました',masendeshita:m+'ませんでした',mashou:m+'ましょう',masenka:m+'ませんか',tai:m+'たい',tekudasai:te+'ください',teiru:te+'います'}[form];
 }
