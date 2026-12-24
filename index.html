@@ -53,7 +53,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .jp.mids{font-size:28px;line-height:1.6}
 .jp mark{background:none;color:inherit;border-bottom:3px solid var(--grid)}
 .kana{font-size:26px}
-.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.mute .snd.in{display:none}.snd:active{background:var(--wash)}
+.rd{white-space:nowrap}.say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.mute .snd.in{display:none}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
 .foot{position:sticky;bottom:0;background:var(--bg);padding-top:10px}.foot:has(.g2){position:static}
@@ -876,7 +876,9 @@ const example=w=>{const s=[...w.ss].sort((a,b)=>a[0].length-b[0].length)[0];retu
 const SPK='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>';
 const say=t=>'speechSynthesis'in window?`<button class="snd in" data-a="say" data-t="${esc(t)}" aria-label="Play sentence">${SPK}</button>`:'';
 const audio=w=>w.au?`<button class="snd" data-a="audio" data-id="${w.id}" aria-label="Play audio">${SPK}</button>`:'';
-const reading=w=>`<div class="kana say">${ja(w.r.join('、'))}${audio(w)}</div>`;
+/* one reading per unbreakable piece, so a long list wraps at the commas. A hiragana copy of a katakana reading (てーぶる for テーブル) is left out */
+const readings=w=>w.r.filter((r,i)=>!w.r.some((o,j)=>j!==i&&o!==r&&/[ァ-ヶ]/.test(o)&&hira(o)===r));
+const reading=w=>`<div class="kana say"><span lang="ja">${readings(w).map(r=>`<span class="rd">${esc(r)}</span>`).join('、')}</span>${audio(w)}</div>`;
 const LAB={c:['Right','Close','Missed'],g:['Right','Close','Missed'],e:['Knew it','Close or slow','Didn’t know'],w:['Right','Small slip','Wrong'],j:['Knew both','Only half','Didn’t know'],s:['Got it','Some errors','Couldn’t'],l:['Understood','Got the gist','Missed it']};
 const typed=it=>['e','s','l','g','c'].includes(it.ks[0]);
 const isC=id=>typeof id==='string'&&id.startsWith('c:'),cOf=id=>CONJ.find(f=>'c:'+f[0]===id);
