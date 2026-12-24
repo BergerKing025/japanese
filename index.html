@@ -56,7 +56,7 @@ nav button[aria-current=page]{color:var(--ink);font-weight:650;box-shadow:inset 
 .say{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.snd{width:44px;height:44px;margin:-4px 0;display:grid;place-items:center;border-radius:50%}.snd.in{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px 2px}.mute .snd.in{display:none}.snd:active{background:var(--wash)}
 .eg{border-left:3px solid var(--grid);padding-left:12px;font-size:15px}
 .eg p{margin:0}.eg p+p{color:var(--soft);margin-top:2px}.eg [lang=ja]{font-size:18px}
-.foot{position:sticky;bottom:0;background:var(--bg);padding-top:10px}
+.foot{position:sticky;bottom:0;background:var(--bg);padding-top:10px}.foot:has(.g2){position:static}
 .marks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .marks button{background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px 9px;font-size:14px;line-height:1.25}
 .marks.row3 button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px}
@@ -176,7 +176,7 @@ h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
  #wl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:40px}#wl>p{grid-column:1/-1}
  .find{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:center}.find #wordfind{margin:0!important}
  .sess{max-width:620px;margin:-72px auto 0;min-height:min(800px,calc(100dvh - 84px));padding-bottom:0}
- .sess.wide{max-width:1040px}
+ .sess.wide{max-width:1040px}.wide .mid{padding:14px 0;gap:14px}
  .pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;align-items:center}
  .pair .sq{--s:var(--d)!important}
  .wide .foot{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;align-items:end}.wide .foot>:only-child{grid-column:1/-1;justify-self:center;width:420px}
@@ -624,7 +624,7 @@ function strokes(ch){
 const svg=(d,nums)=>`<svg viewBox="0 0 109 109" aria-hidden="true">${d.p.map(p=>`<path class="s" d="${esc(p)}"/>`).join('')}${nums?d.n.map((n,i)=>`<text x="${n[0]}" y="${n[1]}">${i+1}</text>`).join(''):''}</svg>`;
 function squares(w,big){
   const cs=[...w.replace(/[〜~]/g,'')],n=cs.length,s=big&&n<3?(n===1?200:168):n<=3?(big?114:104):n===4?77:62;
-  const d=n===1?300:n===2?230:n===3?160:n===4?122:Math.floor(500/n);
+  const d=n===1?190:n===2?180:n===3?160:n===4?122:Math.floor(500/n);
   const first=Math.max(0,cs.findIndex(hasKanji));
   return`<div class="sqw"><div class="sq" style="--s:${s}px;--d:${d}px">${cs.map((c,i)=>`<button data-a="stroke" data-ch="${esc(c)}" aria-pressed="${i===first}" aria-label="Stroke order for ${esc(c)}"><span class="ph" lang="ja">${esc(c)}</span></button>`).join('')}</div><div class="strip"></div></div>`;
 }
@@ -632,7 +632,7 @@ function squares(w,big){
 function strip(box,ch,d){
   if(!d){box.innerHTML='';return}
   const st=p=>{const m=/^[Mm]\s*(-?[\d.]+)[\s,]*(-?[\d.]+)/.exec(p);return m?[+m[1],+m[2]]:null};
-  box.innerHTML=`<p class="sub">Stroke order for <span lang="ja">${esc(ch)}</span>, ${d.p.length} ${d.p.length===1?'stroke':'strokes'}</p><ol>${d.p.map((p,i)=>{const o=st(p);
+  box.innerHTML=`<p class="sub">Stroke order for <span lang="ja">${esc(ch)}</span>, ${d.p.length} ${d.p.length===1?'stroke':'strokes'}</p><ol style="--f:max(30px,min(62px,calc((100% - ${(d.p.length-1)*6}px) / ${d.p.length})))">${d.p.map((p,i)=>{const o=st(p);
     return`<li><svg viewBox="0 0 109 109" role="img" aria-label="Stroke ${i+1}">${d.p.slice(0,i).map(q=>`<path class="old" d="${esc(q)}"/>`).join('')}<path class="s" d="${esc(p)}"/>${o?`<circle class="go" cx="${o[0]}" cy="${o[1]}" r="6"/>`:''}</svg></li>`}).join('')}</ol>`;
 }
 async function hydrate(){
@@ -964,7 +964,7 @@ function session(){
     const rd=`<div class="kana">${ja(w.r.join('、'))}</div>`;
     task=shown?(wr?'Compare the kanji with your paper. Click one to see its stroke order.':'Answer'):k==='w'?'Write the kanji on paper':wr?'Write it on paper first, then type it':'Type it in Japanese';
     body=english(w);
-    if(shown)body=pair(squares(w.w)+reading(w),english(w)+(k==='e'?said()+verdict():'')+example(w));
+    if(shown)body=pair(squares(w.w),reading(w)+english(w)+(k==='e'?said()+verdict():'')+example(w));
     else if(k==='w')body+=rd;
     else{
       body+=`<div class="sub">${esc(w.pos.join(', '))}</div>`;
@@ -976,7 +976,7 @@ function session(){
   }else if(k==='j'){
     task=shown?'Did you know the reading and the meaning?':'Reading and meaning?';
     body=`<div class="jp">${ja(w.w)}</div>`+'';
-    if(shown)body=pair(squares(w.w)+reading(w),english(w)+example(w));
+    if(shown)body=pair(squares(w.w),reading(w)+english(w)+example(w));
   }else if(k==='l'){
     const s=w.ss[it.ix];
     task=shown?'Did you understand it?':'Listen, then type what it means in English';
