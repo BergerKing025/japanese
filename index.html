@@ -1223,13 +1223,14 @@ function autoplay(){
   if(matchMedia('(pointer:fine)').matches)focusAns();
 }
 /* The voice guesses readings and sometimes picks a rare one (毎朝 as まいちょう).
-   Words you've learned are read out with their WaniKani reading instead. The text on screen doesn't change. */
+   Words are read out by their reading instead: WaniKani's for words you've learned, else the one the word splitter matched.
+   The text on screen doesn't change. */
 let RD=null;
 function aloud(t,a){
   if(!a||!deck)return t;
   if(!RD||RD.d!==deck){RD=new Map(deck.words.filter(w=>/\p{Script=Han}/u.test(w.w)&&w.r&&w.r[0]).map(w=>[w.w,w.r[0]]));RD.d=deck}
   return a.map(p=>{
-    const s=p.s,e=p.e,r=e&&RD.get(e.w);if(!r)return s;
+    const s=p.s,e=p.e,r=e&&/\p{Script=Han}/u.test(e.w)&&(RD.get(e.w)||e.r);if(!r)return s;
     if(s===e.w)return r;
     const tail=(e.w.match(/[ぁ-ん]+$/)||[''])[0],stem=e.w.slice(0,e.w.length-tail.length);
     if(!stem||/来る$/.test(e.w)||/[ぁ-んァ-ヶ]/.test(stem)||!r.endsWith(tail)||!s.startsWith(stem))return s;
