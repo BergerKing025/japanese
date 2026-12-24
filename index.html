@@ -114,6 +114,10 @@ dialog::backdrop{background:#14235a66}
 .gref{font-size:15px;color:var(--soft)}.gref [lang=ja]{font-size:18px;color:var(--ink);margin-right:6px}.gref .quiet{display:inline;padding:4px 6px;text-decoration:underline}
 .lvh{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin:26px 0 4px;font-size:18px}.lvh span{font-size:14px;font-weight:400;color:var(--soft)}#wl>.lvh:first-child{margin-top:8px}
 .bar .score:first-of-type{margin-left:auto}.score{font-size:14px;color:var(--soft);white-space:nowrap}.score b{color:var(--ink);font-size:17px}.conj .wl[aria-pressed=false] span[lang]{opacity:.45}
+[data-furi=new] ruby.k rt,[data-furi=off] rt{visibility:hidden}
+.furi{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:13px;color:var(--soft)}.furi span{margin-right:4px}
+.furi button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:13px;color:var(--ink)}
+.furi button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .glist h2{margin:28px 0 6px;font-size:18px}.glist .wl{grid-template-columns:minmax(0,1fr) auto}.glist .st{font-size:14px;color:var(--soft);white-space:nowrap;grid-column:2;grid-row:1/3}
 .glist .st.k{color:#1d6b45;font-weight:600}
 /* sentence parts and their notes */
@@ -640,7 +644,7 @@ function strip(box,ch,d){
     return`<li><svg viewBox="0 0 109 109" role="img" aria-label="Stroke ${i+1}">${d.p.slice(0,i).map(q=>`<path class="old" d="${esc(q)}"/>`).join('')}<path class="s" d="${esc(p)}"/>${o?`<circle class="go" cx="${o[0]}" cy="${o[1]}" r="6"/>`:''}</svg></li>`}).join('')}</ol>`;
 }
 async function hydrate(){
-  tip(null);helpSentences();
+  document.body.dataset.furi=furiNow();tip(null);helpSentences();
   /* phones get each sentence's readings ready ahead, since they can only speak right after a tap */
   if(!matchMedia('(pointer:fine)').matches)setTimeout(()=>{for(const b of document.querySelectorAll('[data-a=say][data-t]'))if(!lexed.has(b.dataset.t))lexOf(b.dataset.t)},800);
   const bs=[...document.querySelectorAll('.sq button:not([data-on])')];
@@ -810,7 +814,7 @@ addEventListener('popstate',()=>{const was=!!S;route(false);if(was&&!S&&dirty)ba
 history.scrollRestoration='manual';
 
 /* ---------- screens ---------- */
-function draw(){
+function draw(){document.body.dataset.furi=furiNow();
   showVoice();
   const A=$('#app'),N=$('#nav');N.hidden=!!S;N.style.display=S?'none':'';
   document.title=(S?{review:'Review','learn-grammar':'Grammar lesson','conjugate/play':'Conjugate',learn:'Learn',translate:'Translate',listen:'Listen'}[location.hash.slice(2)]||'Practice':view[0].toUpperCase()+view.slice(1))+', Embers';
@@ -893,21 +897,27 @@ function verdict(){
 function gRuby(t){
   const K=deck?deck.known:'';let out='',at=0;
   for(const m of t.matchAll(RUBY)){out+=esc(t.slice(at,m.index));at=m.index+m[0].length;
-    out+=[...m[1]].every(c=>K.includes(c))?esc(m[1]):`<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>`}
+    out+=`<ruby${[...m[1]].every(c=>K.includes(c))?' class="k"':''}>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>`}
   return out+esc(t.slice(at));
 }
+/* furigana: all kanji, only kanji you haven't learned (the default), or none. Set on <body>, so switching redraws nothing */
+const FURI=[['all','All'],['new','New kanji'],['off','Off']];
+const furiNow=()=>FURI.some(f=>f[0]===cfg.furi)?cfg.furi:'new';
+const setFuri=()=>{document.body.dataset.furi=furiNow();document.querySelectorAll('[data-a=furi]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===furiNow()))};
+const furiPick=()=>`<div class="furi" role="group" aria-label="Furigana"><span>Furigana</span>${FURI.map(([k,l])=>`<button data-a="furi" data-f="${k}" aria-pressed="${k===furiNow()}">${l}</button>`).join('')}</div>`;
+const gExamples=g=>`<div class="gex">${furiPick()}${g.s.map(([j,e])=>`<div class="eg"><p lang="ja">${gEx(j)}${say(gFull(j))}</p><p>${esc(e)}</p></div>`).join('')}</div>`;
 const gEx=src=>{const p=gSplit(src);return`${gRuby(p.a)}<mark>${gRuby(p.alts[0])}</mark>${gRuby(p.z)}`};
 function gLesson(g,full){
   return`<div class="gl"><div class="gt" lang="ja">${esc(g.t)}</div><p class="gm">${esc(g.m)}</p>
    <div class="gs"><span>Structure</span><div lang="ja">${esc(g.st)}</div></div><p class="gx">${esc(g.x)}</p></div>`
-   +(full?`<div class="gex">${g.s.map(([j,e])=>`<div class="eg"><p lang="ja">${gEx(j)}${say(gFull(j))}</p><p>${esc(e)}</p></div>`).join('')}</div>`:'');
+   +(full?gExamples(g):'');
 }
 function gSession(it){
   const g=gOf(it.id),k=it.ks[0],shown=S.shown;
   let task,body,foot;
   if(k==='glearn'){
     task=`New grammar, ${g.lv}`;
-    body=pair(gLesson(g,false),`<div class="gex">${g.s.map(([j,e])=>`<div class="eg"><p lang="ja">${gEx(j)}${say(gFull(j))}</p><p>${esc(e)}</p></div>`).join('')}</div>`);
+    body=pair(gLesson(g,false),gExamples(g));
     foot='<button class="big" data-a="glearned">Got it</button><button class="quiet" data-a="gknown">I already know this</button>';
   }else{
     const[src,en,hint]=g.s[it.ix%g.s.length],p=gSplit(src),w=Math.max(2,[...gPlain(p.alts[0])].length);
@@ -1265,7 +1275,7 @@ const ACT={
     begin(SESS.listen(),'listen')},
   play1:()=>hear(1),slow:()=>hear(.65),
   sentences:()=>begin(SESS.translate(),'translate'),
-  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,glearned:()=>glearned(false),gknown:()=>glearned(true),gopen:b=>showGrammar(b.dataset.id),grestart:b=>{const id=b.dataset.id;cards['g:'+id].g=seed('g',Date.now());save();if(view==='grammar'&&!S)draw();showGrammar(id);backupAndDraw()},
+  show:()=>{S.shown=true;draw()},hint:()=>{S.hint=true;draw()},grade:b=>doGrade(+b.dataset.g,b.dataset.k),learned,undo,glearned:()=>glearned(false),gknown:()=>glearned(true),gopen:b=>showGrammar(b.dataset.id),furi:b=>{cfg.furi=b.dataset.f;setFuri();put('cfg',cfg).catch(()=>{})},grestart:b=>{const id=b.dataset.id;cards['g:'+id].g=seed('g',Date.now());save();if(view==='grammar'&&!S)draw();showGrammar(id);backupAndDraw()},
   tag:b=>{const t=b.dataset.t;S.tags.has(t)?S.tags.delete(t):S.tags.add(t);draw()},
   check,giveup:giveUp,next:commit,rejudge:()=>{S.touched=false;judgeSentence()},
   quit:()=>{const g=S&&S.game;leave();view=g?'conjugate':'today';visit('#/'+view,true);draw();if(dirty)backupAndDraw()},home:()=>{leave();view='today';visit('#/today',true);scrollTo(0,0);draw()},
