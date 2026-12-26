@@ -135,7 +135,7 @@ input:not([type=file]),select{width:100%;margin-top:6px;border:1px solid var(--g
 h2{font-size:19px;margin:36px 0 12px}h2:first-child{margin-top:0}
 .wl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:11px 0;border-bottom:1px solid var(--line);align-items:center}
 .wl [lang=ja]{font-size:20px}.wl .sub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1;min-width:0}
-.wl .tri{grid-column:2;grid-row:1/3;display:flex;gap:6px}.wl .m,.wl .no{width:20px;height:20px}
+.wl .tri{grid-column:2;grid-row:1/3;display:flex;gap:6px}.wl .tri.ns{font-size:13px;color:var(--soft)}.wl .tri>span:not(.no){display:flex}.wl .m,.wl .no{width:20px;height:20px}
 .no{display:inline-block;background:radial-gradient(circle,var(--grid) 2px,transparent 2.5px)}
 /* today */
 #today{display:flex;flex-direction:column;gap:22px}
@@ -1135,7 +1135,7 @@ function wordRows(){
   const s=q.trim().toLowerCase();
   if(s)L=L.filter(w=>w.w.includes(s)||w.r.some(r=>r.includes(s))||w.m.some(m=>m.toLowerCase().includes(s)));
   if(!L.length)return`<p class="sub">${filter==='started'&&!s?'Words show up here once you’ve learned them.':'No words match.'}</p>`;
-  const row=w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}${filter==='started'&&!waits(w)?', next '+when(next(w)):''}</span><span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k);return g==null?'<span class="no"></span>':mark(g)}).join('')}</span></button>`;
+  const row=w=>`<button class="wl" data-a="word" data-id="${w.id}">${waits(w)?'<span class="due">Due now</span>':ja(w.w)}<span class="sub">${esc(w.m[0])}${filter==='started'&&!waits(w)?', next '+when(next(w)):''}</span>${cards[w.id]&&cards[w.id].n!=null?`<span class="tri">${['e','w','j'].map(k=>{const g=last(cards[w.id],k),t=SK[k]+': '+(g==null?'not practised yet':NAME[g]+' last time');return g==null?`<span class="no" title="${t}"></span>`:`<span title="${t}">${mark(g)}</span>`}).join('')}</span>`:'<span class="tri ns">Not started</span>'}</button>`;
   if(filter==='started')return L.map(row).join('');
   /* by WaniKani level, as on WaniKani */
   const by=new Map();for(const w of[...L].sort((a,b)=>a.lv-b.lv||a.b-b.b)){if(!by.has(w.lv))by.set(w.lv,[]);by.get(w.lv).push(w)}
