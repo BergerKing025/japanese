@@ -493,25 +493,34 @@ const sameSentence=(a,b)=>norm(a)===norm(b);
 /* romaji typed into a Japanese box turns into hiragana as you go.
    The end is left alone while it could still become something else: n (な or ん), k (か), kk (っか) */
 const PRE=new Set(Object.keys(ROMA).flatMap(k=>[...Array(k.length).keys()].map(i=>k.slice(0,i))).filter(Boolean));
+/* capital letters give katakana, as on WaniKani: FURANSU → フランス. Use - for ー */
+const kataOf=s=>s.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96));
 function liveKana(t,end){
   t=t.replace(/[a-z'\-.,]+(?=[^a-z'\-.,])/gi,x=>liveKana(x,true));
   const m=/[a-z'\-.,]+$/i.exec(t);if(!m)return t;
+  /* one piece per run of the same case; only the last can still be waiting for letters */
+  const parts=m[0].match(/[A-Z][A-Z'\-.,]*|[^A-Z]+/g),last=parts.pop();
+  return t.slice(0,m.index)+parts.map(p=>oneRun(p,true)).join('')+oneRun(last,end);
+}
+function oneRun(raw,end){
+  const up=/[A-Z]/.test(raw);
   /* nn is ん straight away, unless a vowel follows (onna → おんな; kinnyoubi → きんようび) */
-  let run=m[0].toLowerCase().replace(/nn(?![aiueo])/g,"n'"),keep='';
+  let run=raw.toLowerCase().replace(/nn(?![aiueo])/g,"n'"),keep='';
   if(!end){
     for(let n=Math.min(3,run.length);n>0;n--){const p=run.slice(-n);if(PRE.has(p)||p==='n'){keep=p;break}}
     const b=run.length-keep.length-1;
     if(keep&&b>=0&&run[b]===keep[0]&&/[bcdfghjkmprstwyz]/.test(keep[0]))keep=run[b]+keep;
   }
   const head=run.slice(0,run.length-keep.length);
-  const out=kana(head).replace(/\./g,'。').replace(/,/g,'、').replace(/'/g,'');
-  return t.slice(0,m.index)+out+keep;
+  let out=kana(head).replace(/\./g,'。').replace(/,/g,'、').replace(/'/g,'');
+  if(up)out=kataOf(out);
+  return out+(up?keep.toUpperCase():keep);
 }
 function romaji(el,end){
   const c=el.selectionStart,after=el.value.slice(c),raw=el.value.slice(0,c);let before=raw;
   /* the second n of an nn that already became ん can still start the next sound: onna → おんな */
-  if(el._nn===c-1&&/[aiueo]/i.test(before[c-1]||'')&&before[c-2]==='ん')before=before.slice(0,c-1)+'n'+before[c-1];
-  const nn=/nn$/i.test(before),now=liveKana(before,end);el._nn=nn&&now.endsWith('ん')?now.length:null;
+  if(el._nn===c-1&&/[aiueo]/i.test(before[c-1]||'')&&/[んン]/.test(before[c-2]||''))before=before.slice(0,c-1)+(/[A-Z]/.test(before[c-1])?'N':'n')+before[c-1];
+  const nn=/nn$/i.test(before),now=liveKana(before,end);el._nn=nn&&/[んン]$/.test(now)?now.length:null;
   if(now===raw)return;
   el.value=now+after;el.setSelectionRange(now.length,now.length);
 }
