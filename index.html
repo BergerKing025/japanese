@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; font-src 'self'; media-src https://*.wanikani.com; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://files.wanikani.com; manifest-src 'self'; font-src 'self'; media-src https://*.wanikani.com; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.wanikani.com https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f4f7fe">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -118,6 +118,15 @@ dialog::backdrop{background:#14235a66}
 .furi{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:13px;color:var(--soft)}.furi span{margin-right:4px}
 .furi button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:13px;color:var(--ink)}
 .furi button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.kh{font-size:15px;margin:0 0 8px}.kchips{display:flex;flex-wrap:wrap;gap:8px}
+.kchip{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}
+.kchip [lang=ja]{font-size:30px;line-height:1}.kchip span:last-child{display:flex;flex-direction:column;font-size:14px}.kchip small{font-size:12px;color:var(--soft)}
+.kchip:hover{border-color:var(--go)}.kanjip .back{align-self:flex-start;padding:4px 0}.km{font-size:20px;font-weight:600}
+.krd{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:4px 0;align-items:baseline}.krd>span:first-child{font-size:14px;color:var(--soft)}.krd [lang=ja]{font-size:20px}.krd b{font-weight:700;color:var(--ink)}
+.krads{display:flex;flex-wrap:wrap;gap:8px}.kr{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;background:#e9eefc;font-size:14px}.kr [lang=ja]{font-size:22px}
+.mn{margin:0;line-height:1.6}.mn.hint{margin-top:8px;font-size:14px;color:var(--soft)}
+.mk-radical{background:#e3ecff;color:#1c3691;border-radius:4px;padding:0 3px}.mk-kanji{background:#ffe9d6;color:#b34700;border-radius:4px;padding:0 3px}.mk-vocabulary{background:#efe3ff;color:#6a2cb0;border-radius:4px;padding:0 3px}.mk-reading,.mk-meaning{font-weight:700}
+.kwords{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.kwords button{display:flex;flex-direction:column;text-align:left;padding:6px 0;border-bottom:1px solid var(--line)}.kwords [lang=ja]{font-size:18px}
 .glist h2{margin:28px 0 6px;font-size:18px}.glist .wl{grid-template-columns:minmax(0,1fr) auto}.glist .st{font-size:14px;color:var(--soft);white-space:nowrap;grid-column:2;grid-row:1/3}
 .glist .st.k{color:#1d6b45;font-weight:600}
 /* sentence parts and their notes */
@@ -582,8 +591,35 @@ async function syncDeck(){
     deck={words,kc,known:ka.map(i=>kc[i]||'').join(''),at:Date.now(),full:stale?Date.now():deck.full};
     await put('deck',deck);
     note=words.length?'':'WaniKani has no burned vocabulary on this account yet.';
+    loadKanji(true);
   }catch(e){note=e instanceof TypeError?'Could not reach WaniKani. Check your connection and try again.':e.message}
   busy='';draw();
+}
+
+/* ---------- kanji reference: every WaniKani kanji and radical up to your subscription's level, for looking up, not studying.
+   Kept on this device under its own key, refreshed with your words or after 30 days. ---------- */
+let KJ=null,kjBusy=null;
+const STAGE=['Locked','Apprentice 1','Apprentice 2','Apprentice 3','Apprentice 4','Guru 1','Guru 2','Master','Enlightened','Burned'];
+function loadKanji(force){
+  if(kjBusy)return kjBusy;
+  if(!cfg.wk||sample)return Promise.resolve(null);
+  if(KJ&&!force&&Date.now()-KJ.at<30*864e5)return Promise.resolve(KJ);
+  return kjBusy=(async()=>{
+    try{
+      const max=(await wk('user')).data.subscription.max_level_granted;
+      const[ks,rs,as]=await Promise.all([wkAll('subjects?types=kanji&levels='+Array.from({length:max},(_,i)=>i+1).join(',')),wkAll('subjects?types=radical'),wkAll('assignments?subject_types=kanji')]);
+      const st=new Map(as.map(a=>[a.data.subject_id,a.data.srs_stage])),by=(a,b)=>b.primary-a.primary;
+      const rad={};for(const x of rs){const d=x.data,im=(d.character_images||[]).find(i=>i.content_type==='image/svg+xml')||(d.character_images||[]).find(i=>/png/.test(i.content_type));
+        rad[x.id]={c:d.characters||'',img:d.characters?'':im?im.url:'',m:(d.meanings.find(m=>m.primary)||d.meanings[0]||{}).meaning||''}}
+      const k={},ids={};
+      for(const x of ks){const d=x.data;if(d.hidden_at)continue;ids[x.id]=d.characters;
+        const rd=t=>d.readings.filter(r=>r.type===t).map(r=>[r.reading,r.primary]);
+        k[d.characters]={id:x.id,lv:d.level,m:d.meanings.filter(m=>m.accepted_answer).sort(by).map(m=>m.meaning),
+          on:rd('onyomi'),kun:rd('kunyomi'),nan:rd('nanori'),mm:d.meaning_mnemonic||'',mh:d.meaning_hint||'',rm:d.reading_mnemonic||'',rh:d.reading_hint||'',
+          rad:d.component_subject_ids||[],sim:d.visually_similar_subject_ids||[],voc:(d.amalgamation_subject_ids||[]).length,st:st.has(x.id)?st.get(x.id):-1}}
+      KJ={at:Date.now(),k,rad,ids};await put('kanji',KJ);return KJ;
+    }catch(e){return KJ}finally{kjBusy=null}
+  })();
 }
 
 /* ---------- GitHub backup ---------- */
@@ -808,13 +844,13 @@ function route(first){
   }
   if(S)leave();
   view=VIEWS.includes(a)?a:'today';
-  if(view==='words'){filter=FILTERS.includes(b)?b:'all';q=p.get('q')||'';wid=+p.get('w')}
+  let kid='';if(view==='words'){filter=FILTERS.includes(b)?b:'all';q=p.get('q')||'';wid=+p.get('w');kid=p.get('k')||''}
   const gid=view==='grammar'?p.get('g'):null;
-  if(D.open&&!wid&&!gid){D.dataset.word='';D.close()}
+  if(D.open&&!wid&&!gid&&!kid){D.dataset.word='';D.close()}
   if(view==='today'&&location.hash!=='#/today')visit('#/today',true);
   draw();
   scrollTo(0,(tab.get('scroll')||{})[location.hash]||0);
-  if(wid&&deck&&word(wid))showWord(wid);
+  if(kid)showKanji(kid,deck&&word(wid)?wid:0);else if(wid&&deck&&word(wid))showWord(wid);
   if(gid&&GRI.has(gid))showGrammar(gid);
 }
 let scrolled=0;
@@ -1184,9 +1220,38 @@ function showGrammar(id){
   if(!S&&view==='grammar')visit('#/grammar?g='+encodeURIComponent(id),false,{word:1});
   if(!D.open)D.showModal();D.scrollTop=0;
 }
+/* the kanji in a word, each opening its own page */
+function kanjiIn(w){
+  const cs=[...new Set([...w.w].filter(c=>/\p{Script=Han}/u.test(c)&&c!=='々'))];if(!cs.length)return'';
+  if(!KJ&&cfg.wk&&!sample)loadKanji().then(k=>{const D=$('#dlg');if(k&&D.open&&+D.dataset.word===w.id)showWord(w.id)});
+  return`<div><h3 class="kh">Kanji</h3><div class="kchips">${cs.map(c=>{const k=KJ&&KJ.k[c];
+    return`<button class="kchip" data-a="kanji" data-k="${esc(c)}" data-from="${w.id}"><span lang="ja">${esc(c)}</span><span>${k?esc(k.m[0]):''}<small>${k?'Level '+k.lv:KJ?'Not in WaniKani':'Loading…'}</small></span></button>`}).join('')}</div></div>`;
+}
+const mnem=t=>esc(t).replace(/&lt;(radical|kanji|vocabulary|reading|ja|meaning)&gt;/g,'<span class="mk-$1">').replace(/&lt;\/(radical|kanji|vocabulary|reading|ja|meaning)&gt;/g,'</span>').replace(/&lt;\/?[a-z]+&gt;/g,'').replace(/\n+/g,'<br><br>');
+function showKanji(c,from){
+  const D=$('#dlg'),k=KJ&&KJ.k[c],fw=from&&word(from);D.dataset.word='';D.dataset.kanji=c;
+  const rds=(t,L)=>L.length?`<div class="krd"><span>${t}</span><span lang="ja">${L.map(([r,p])=>p?`<b>${esc(r)}</b>`:esc(r)).join('、')}</span></div>`:'';
+  const radc=id=>{const x=KJ.rad[id];return x?`<span class="kr">${x.c?`<span lang="ja">${esc(x.c)}</span>`:x.img?`<img src="${esc(x.img)}" alt="" width="26" height="26">`:''}<span>${esc(x.m)}</span></span>`:''};
+  const mine=deck?deck.words.filter(w=>w.w.includes(c)):[];
+  D.innerHTML=`<div class="dia stack kanjip">${fw?`<button class="quiet back" data-a="word" data-id="${fw.id}">← <span lang="ja">${esc(fw.w)}</span></button>`:''}
+   ${squares(c)}
+   ${k?`<div><div class="km">${esc(k.m.join(', '))}</div><div class="sub">Level ${k.lv}, ${k.st<0?'not unlocked yet':STAGE[k.st]}</div></div>
+   <div>${rds('On’yomi',k.on)}${rds('Kun’yomi',k.kun)}${rds('Nanori',k.nan)}<p class="sub" style="font-size:13px;margin:6px 0 0">Bold is the reading WaniKani teaches first.</p></div>
+   ${k.rad.length?`<div><h3 class="kh">Radicals</h3><div class="krads">${k.rad.map(radc).join('')}</div></div>`:''}
+   ${k.mm?`<div><h3 class="kh">Meaning mnemonic</h3><p class="mn">${mnem(k.mm)}</p>${k.mh?`<p class="mn hint">${mnem(k.mh)}</p>`:''}</div>`:''}
+   ${k.rm?`<div><h3 class="kh">Reading mnemonic</h3><p class="mn">${mnem(k.rm)}</p>${k.rh?`<p class="mn hint">${mnem(k.rh)}</p>`:''}</div>`:''}
+   ${k.sim.length?`<div><h3 class="kh">Looks similar</h3><div class="kchips">${k.sim.map(i=>KJ.ids[i]).filter(Boolean).map(x=>`<button class="kchip" data-a="kanji" data-k="${esc(x)}"${from?` data-from="${from}"`:''}><span lang="ja">${esc(x)}</span><span>${esc(KJ.k[x].m[0])}<small>Level ${KJ.k[x].lv}</small></span></button>`).join('')}</div></div>`:''}`
+   :`<p class="sub">${KJ?'This kanji isn’t in WaniKani.':cfg.wk&&!sample?'Getting the kanji from WaniKani…':'Add your WaniKani token in Settings to see kanji details.'}</p>`}
+   ${mine.length?`<div><h3 class="kh">Your burned words with <span lang="ja">${esc(c)}</span><span class="sub" style="font-weight:400"> ${mine.length}${k&&k.voc>mine.length?' of '+k.voc+' on WaniKani':''}</span></h3><div class="kwords">${mine.slice(0,40).map(w=>`<button data-a="word" data-id="${w.id}"><span lang="ja">${esc(w.w)}</span><span class="sub">${esc(w.m[0])}</span></button>`).join('')}</div></div>`:''}
+   ${k?'<p class="sub" style="font-size:13px">Meanings, readings, radicals and mnemonics are from WaniKani.</p>':''}
+   <button class="big" data-a="close">Done</button></div>`;
+  if(!k&&!KJ&&cfg.wk&&!sample)loadKanji().then(x=>{if(x&&D.open&&D.dataset.kanji===c)showKanji(c,from)});
+  if(!S&&view==='words'){const h=here(from||'');visit(h+(h.includes('?')?'&':'?')+'k='+encodeURIComponent(c),false,{word:1})}
+  if(!D.open)D.showModal();D.scrollTop=0;hydrate();
+}
 function showWord(id){
-  const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;
-  D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>
+  const w=word(id),c=cards[id]||{},D=$('#dlg');D.dataset.word=id;D.dataset.kanji='';
+  D.innerHTML=`<div class="dia stack">${squares(w.w)}${reading(w)}<div>${esc(w.m.join(', '))}<div class="sub">${esc(w.pos.join(', '))}</div></div>${kanjiIn(w)}
   ${Object.keys(SK).filter(k=>c[k]&&c[k].h.length).map(k=>`<div><div class="sub" style="font-size:14px">${SK[k]}, stage ${c[k].i} of 8, next ${when(c[k].at)}</div><div class="hist">${c[k].h.map(h=>mark(h[1])).join('')}</div></div>`).join('')}
   ${w.ss.map(s=>`<div class="eg"><p lang="ja">${jaSent(s[0])}${say(s[0])}</p><p>${esc(s[1])}</p></div>`).join('')}<button class="big" data-a="close">Done</button></div>`;
   if(!S&&view==='words')visit(here(id),false,{word:1});
@@ -1293,7 +1358,7 @@ const ACT={
   say:b=>speak(b.dataset.t,b),
   audio:b=>{hush();player=new Audio(word(+b.dataset.id).au);player.play().catch(()=>{b.outerHTML='<span class="sub" role="status" style="font-size:14px">Audio unavailable</span>'})},
   stroke:async b=>{const w=b.closest('.sqw');w.querySelectorAll('.sq button').forEach(x=>x.setAttribute('aria-pressed',x===b));strip(w.querySelector('.strip'),b.dataset.ch,await strokes(b.dataset.ch));if(b.querySelector('.s'))play(b)},replay:()=>play($('.learn')),close:()=>{anim++;$('#dlg').close()},
-  word:b=>showWord(+b.dataset.id),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
+  word:b=>showWord(+b.dataset.id),kanji:b=>showKanji(b.dataset.k,+b.dataset.from||0),filter:b=>{filter=b.dataset.f;visit(here(),true);draw()},
   sync:()=>{leaveSample();syncDeck()},
   send:()=>sendSentences(),
   backup:async()=>{if(!ghReady()){ghState='Fill in the repo and token first.';return draw()}leaveSample();ghState='Backing up…';draw();await backup();draw()},
@@ -1331,7 +1396,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)return;tick
 let pulled=Date.now();
 const tick=()=>{if(!S&&view==='today')draw()};setInterval(tick,6e4);
 (async()=>{
-  try{cfg={...DEF,...await get('cfg')};cards=validCards(await get('cards')||{})||{};deck=await get('deck')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
+  try{cfg={...DEF,...await get('cfg')};cards=validCards(await get('cards')||{})||{};deck=await get('deck')||null;KJ=await get('kanji')||null;dirty=!!await get('dirty');navigator.storage?.persist?.()}catch(e){saveErr=true}
   const nt=await get('notes').catch(()=>null);if(nt)useNotes(nt);
   route(true);
   if(ghReady()){await backupAndDraw();pullNotes()}
