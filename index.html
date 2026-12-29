@@ -138,7 +138,7 @@ dialog::backdrop{background:#14235a66}
 .badge{display:inline-block;color:#fff;font-weight:650;font-size:14px;padding:3px 10px;border-radius:6px}.badge.ap{background:#dd0093}.badge.gu{background:#882d9e}.badge.ma{background:#294ddb}.badge.en{background:#0093dd}
 .pr dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0 0}.pr dt{font-size:12px;color:var(--soft)}.pr dd{margin:0;font-size:15px;font-weight:600;color:var(--ink)}
 .glist h2{margin:28px 0 6px;font-size:18px}.glist .wl{grid-template-columns:minmax(0,1fr) auto}.glist .st{font-size:14px;color:var(--soft);white-space:nowrap;grid-column:2;grid-row:1/3}
-.glist .st.k{color:#1d6b45;font-weight:600}
+.badge.sm{font-size:12px;padding:1px 7px;border-radius:5px;margin-right:4px;vertical-align:1px}
 /* sentence parts and their notes */
 .tk{border-radius:4px;cursor:help}.tk:hover,.tk.on{background:var(--wash);box-shadow:0 0 0 2px var(--wash)}.dia .tk:hover,.dia .tk.on{background:#cfdcfa;box-shadow:0 0 0 2px #cfdcfa}
 .tk.tgt{border-bottom:3px solid var(--grid)}
@@ -1220,8 +1220,8 @@ function words(){
 function gStatus(g){
   const c=cards[gkey(g)];
   if(!c||!c.g)return['Not started',''];
-  if(c.g.i>=KNOWN_STAGE)return['Known','k'];
-  return[isDue(c.g,Date.now())?'Review due':'Learning, next '+when(c.g.at),''];
+  const[n,t]=SRS[c.g.i]||['Stage '+c.g.i,'ap'];
+  return[`<span class="badge sm ${t}">${n}</span> ${isDue(c.g,Date.now())?'review due':'next '+esc(when(c.g.at))}`,c.g.i>=KNOWN_STAGE?'k':''];
 }
 function conjPage(){
   const open=new Set(conjOpen().map(f=>f[0])),off=new Set(cfg.cOff||[]),st=cfg.cStats||{},nv=deck?deck.words.filter(w=>verbOf(w)).length:0;
@@ -1246,9 +1246,9 @@ function kanjiRows(){
   return[...by].map(([lv,L])=>`<h2 class="lvh">Level ${lv}<span>${L.length}</span></h2><div class="kgrid">${L.map(([c,k])=>`<button class="kt ${tone(k.st)}" data-a="kanji" data-k="${esc(c)}" title="${esc(k.st<0?'Not unlocked yet':STAGE[k.st])}"><span lang="ja">${esc(c)}</span><span>${esc(k.m[0])}</span></button>`).join('')}</div>`).join('');
 }
 function grammarPage(){
-  const lv=['N5','N4','N3','N2','N1'],st=GR.filter(g=>cards[gkey(g)]).length,kn=GR.filter(g=>gStatus(g)[1]).length;
-  return`<div class="glist"><p class="sub" style="margin:0">${st} of ${GR.length} started, ${kn} known. A grammar point counts as known once it has reached the one-week review. Translation and listening sentences open when every grammar point in them is known.</p>
-  ${lv.map(l=>`<h2>${l}<span class="sub" style="font-size:14px;font-weight:400;margin-left:10px">${GR.filter(g=>g.lv===l).length?GR.filter(g=>g.lv===l&&cards[gkey(g)]).length+' of '+GR.filter(g=>g.lv===l).length+' started':''}</span></h2><div>${GR.filter(g=>g.lv===l).length?'':'<p class="sub" style="margin:0">Lessons for this level are still being written.</p>'}${GR.filter(g=>g.lv===l).map(g=>{const[t,c]=gStatus(g);return`<button class="wl" data-a="gopen" data-id="${esc(g.id)}"><span lang="ja">${esc(g.t)}</span><span class="sub">${esc(g.m)}</span><span class="st ${c}">${t}</span></button>`}).join('')}</div>`).join('')}</div>`;
+  const lv=['N5','N4','N3','N2','N1'],st=GR.filter(g=>cards[gkey(g)]).length,kn=GR.filter(g=>gStatus(g)[1]==='k').length;
+  return`<div class="glist"><p class="sub" style="margin:0">${st} of ${GR.length} started, ${kn} at Guru or above. Translation and listening sentences open when every grammar point in them has reached Guru.</p>
+  ${lv.map(l=>`<h2>${l}<span class="sub" style="font-size:14px;font-weight:400;margin-left:10px">${GR.filter(g=>g.lv===l).length?GR.filter(g=>g.lv===l&&cards[gkey(g)]).length+' of '+GR.filter(g=>g.lv===l).length+' started':''}</span></h2><div>${GR.filter(g=>g.lv===l).length?'':'<p class="sub" style="margin:0">Lessons for this level are still being written.</p>'}${GR.filter(g=>g.lv===l).map(g=>{const[t,c]=gStatus(g);return`<button class="wl" data-a="gopen" data-id="${esc(g.id)}"><span lang="ja">${esc(g.t)}</span><span class="sub">${esc(g.m)}</span><span class="st">${t}</span></button>`}).join('')}</div>`).join('')}</div>`;
 }
 /* The dialog shows one item at a time: 'w:<id>' a word, 'k:<kanji>' a kanji, 'g:<id>' a grammar point.
    Following a link inside it keeps a trail for the back arrow. Opening it adds one step to the browser history,
