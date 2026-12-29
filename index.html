@@ -1127,13 +1127,14 @@ function commit(){
     const st=cfg.cStats||(cfg.cStats={}),f=it.id.slice(2);st[f]=[(st[f]||[0,0])[0]+(ok?1:0),(st[f]||[0,0])[1]+1];put('cfg',cfg).catch(()=>{});
     if(S.q.length-S.pos<4)S.q.push(...conjDeal(10,S.q.slice(-12).map(x=>x.id.slice(2)+x.v)));
     S.undo=[];return advance()}
-  if(it.again||it.quiz){if(miss.length)S.q.push({...it,ks:miss,again:true});return advance()}
+  /* a sentence you missed keeps coming back this session until you mark it right */
+  if(it.again||it.quiz){const k0=it.ks[0],redo='sl'.includes(k0)&&it.again?(S.got[k0]<2?[k0]:[]):miss;if(redo.length)S.q.push({...it,ks:redo,again:true});return advance()}
   const c=cards[it.id]||(cards[it.id]={n:day});
   for(const x of it.ks){c[x]=grade(x,c[x],S.got[x],day);(S.tally[x]=S.tally[x]||[0,0,0])[S.got[x]]++}
   const k=it.ks[0];
   if('sl'.includes(k)&&S.got[k]<2&&S.tags.size){c[k].k={...c[k].k};for(const t of S.tags)c[k].k[t]=(c[k].k[t]||0)+1}
   save();
-  if(miss.length){S.missed.push(it.id);if(!'sl'.includes(k))S.q.push({...it,ks:miss,again:true})}
+  if(miss.length){S.missed.push(it.id);S.q.push({...it,ks:miss,again:true})}
   advance();
 }
 function check(){
