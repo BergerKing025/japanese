@@ -1396,10 +1396,12 @@ function aloud(t,a){
   if(!a||!deck)return t;
   if(!RD||RD.d!==deck){RD=new Map(deck.words.filter(w=>/\p{Script=Han}/u.test(w.w)&&w.r&&w.r[0]).map(w=>[w.w,w.r[0]]));RD.d=deck}
   return a.map(p=>{
-    const s=p.s,e=p.e,r=e&&/\p{Script=Han}/u.test(e.w)&&(RD.get(e.w)||e.r);if(!r)return s;
+    /* a reading with は, へ or を goes in katakana, so 花 (はな) can't be heard as the particle は (wa) */
+    const s=p.s,e=p.e,r0=e&&/\p{Script=Han}/u.test(e.w)&&(RD.get(e.w)||e.r);if(!r0)return s;
+    const kk=/[はへを]/.test(r0),r=kk?kataOf(r0):r0;
     if(s===e.w)return r;
     const tail=(e.w.match(/[ぁ-ん]+$/)||[''])[0],stem=e.w.slice(0,e.w.length-tail.length);
-    if(!stem||/来る$/.test(e.w)||/[ぁ-んァ-ヶ]/.test(stem)||!r.endsWith(tail)||!s.startsWith(stem))return s;
+    if(!stem||/来る$/.test(e.w)||/[ぁ-んァ-ヶ]/.test(stem)||!r.endsWith(kk?kataOf(tail):tail)||!s.startsWith(stem))return s;
     return r.slice(0,r.length-tail.length)+s.slice(stem.length);
   }).join('');
 }
